@@ -143,6 +143,23 @@ export function sanitizeMembers(rawMembers: unknown): HouseholdMember[] | null {
     if (typeof entry.dietaryNote === "string" && entry.dietaryNote.trim()) {
       member.dietaryNote = entry.dietaryNote.trim();
     }
+    if (typeof entry.preferredStore === "string" && entry.preferredStore.trim()) {
+      member.preferredStore = entry.preferredStore.trim();
+    }
+    if (isStringArray(entry.allergens) && entry.allergens.length > 0) {
+      member.allergens = entry.allergens.map((a) => a.trim()).filter(Boolean);
+    }
+    if (typeof entry.statusTag === "string" && entry.statusTag.trim()) {
+      member.statusTag = entry.statusTag.trim();
+    }
+    if (
+      entry.defaultView === "today" ||
+      entry.defaultView === "shop" ||
+      entry.defaultView === "catalog" ||
+      entry.defaultView === "planning"
+    ) {
+      member.defaultView = entry.defaultView;
+    }
     clean.push(member);
   }
   return clean;
@@ -189,7 +206,13 @@ export function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
       ? raw.recencyWeight
       : fallback.recencyWeight;
 
+  const name =
+    typeof raw.name === "string" && raw.name.trim().length > 0
+      ? raw.name.trim()
+      : fallback.name;
+
   return {
+    ...(name ? { name } : {}),
     members,
     activeMemberId,
     adults,
