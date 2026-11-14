@@ -44,8 +44,20 @@ import {
   sanitizeMembers,
   saveState,
 } from "./storage";
+import {
+  createRemoteHousehold,
+  fetchRemoteState,
+  getActiveHouseholdId,
+  isLocalOnlyMode,
+  listRemoteHouseholds,
+  pushRemoteState,
+  setActiveHouseholdId as persistActiveHouseholdId,
+  type HouseholdSummary,
+  type SyncStatus,
+} from "./syncClient";
 
 export type HootRoute = "today" | "shop" | "catalog" | "planning" | "settings";
+export type SettingsTab = "app" | "dietary" | "profiles";
 
 export interface ToastState {
   id: string;
@@ -191,6 +203,85 @@ export function HootProvider({
   const [undoRevision, setUndoRevision] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [activeHouseholdId, setActiveHouseholdIdState] = useState<string>(
+    () => getActiveHouseholdId()
+  );
+  const activeHouseholdIdRef = useRef<string>(activeHouseholdId);
+  activeHouseholdIdRef.current = activeHouseholdId;
+  const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A normal open reads PostgreSQL through the API. Only an explicit offline
+  // flag (used by the browser test suite) keeps the app on localStorage.
+  const isRemoteSyncEnabled =
+    initialState === undefined && !isLocalOnlyMode();
+
+  const scheduleRemotePush = useCallback(
+    (nextState: HootState) => {
+      if (!isRemoteSyncEnabled) return;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(async () => {
+        setSyncStatus("syncing");
+        const result = await pushRemoteState(
+          activeHouseholdIdRef.current,
+          nextState
+        );
+        setSyncStatus(result.status === "ok" ? "synced" : "offline");
+        if (result.status === "ok") {
+          setLastSyncedAt(new Date().toISOString());
+          const list = await listRemoteHouseholds();
+          if (list) setHouseholds(list);
+        }
+      }, 350);
+    },
+    [isRemoteSyncEnabled]
+  );
+
+  useEffect(() => {
+    if (!isRemoteSyncEnabled) return;
+    let cancelled = false;
+    (async () => {
+      setSyncStatus("syncing");
+      const currentId = activeHouseholdIdRef.current;
+      const remote = await fetchRemoteState(
+        currentId,
+        stateRef.current.household
+      );
+      if (cancelled) return;
+
+      if (remote.status === "ok") {
+        const merged: HootState = {
+          ...remote.state,
+          inCartSession: stateRef.current.inCartSession,
+        };
+        stateRef.current = merged;
+        setState(merged);
+        saveState(merged);
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } else if (remote.status === "not_found") {
+        const pushed = await pushRemoteState(currentId, stateRef.current);
+        if (!cancelled) {
+          setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
+          if (pushed.status === "ok") setLastSyncedAt(new Date().toISOString());
+        }
+      } else {
+        setSyncStatus("offline");
+      }
+
+      const list = await listRemoteHouseholds();
+      if (!cancelled && list) {
+        setHouseholds(list);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [isRemoteSyncEnabled]);
+
   useEffect(() => {
     saveState(state);
   }, [state]);
@@ -212,8 +303,9 @@ export function HootProvider({
       stateRef.current = nextState;
       setState(nextState);
       saveState(nextState);
+      scheduleRemotePush(nextState);
     },
-    []
+    [scheduleRemotePush]
   );
 
   const dismissToast = useCallback(() => {
