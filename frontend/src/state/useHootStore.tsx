@@ -16,6 +16,7 @@ import {
   toISODate,
 } from "../domain/prediction";
 import { deriveLatestPurchaseUnitPrice } from "../domain/pricing";
+import { barcodesMatch } from "../domain/productLookup";
 import {
   commitShopRun,
   createEmptyInCartSession,
@@ -34,6 +35,7 @@ import {
   type Item,
   type MemberRole,
   type PredictionResult,
+  type ProductProfile,
   type Purchase,
   type TripBatch,
 } from "../domain/types";
@@ -843,6 +845,30 @@ export function HootProvider({
     [commitState, refDate]
   );
 
+  // A catalog edit must reach every item that copied that barcode, not just the selected one.
+  const refreshProductProfile = useCallback(
+    (barcode: string, profile: ProductProfile) => {
+      const current = stateRef.current;
+      const nowIso = toISODate(refDate);
+      let changed = false;
+      const nextItems = current.items.map((item) => {
+        if (!barcodesMatch(item.productProfile?.barcode, barcode)) return item;
+        changed = true;
+        return {
+          ...item,
+          productProfile: item.productProfile?.barcode
+            ? { ...profile, barcode: item.productProfile.barcode }
+            : profile,
+          updatedAt: nowIso,
+        };
+      });
+      if (changed) {
+        commitState({ ...current, items: nextItems });
+      }
+    },
+    [commitState, refDate]
+  );
+
   const deleteItem = useCallback(
     (itemId: string) => {
       const current = stateRef.current;
@@ -944,8 +970,61 @@ export function HootProvider({
     setSelectedItemId(null);
     stateRef.current = fresh;
     setState(fresh);
+    scheduleRemotePush(fresh);
     setToast({ id: makeId("toast"), message: "Demo dataset restored", canUndo: false });
-  }, [refDate]);
+  }, [refDate, scheduleRemotePush]);
+
+  const switchHousehold = useCallback(
+    async (householdId: string) => {
+      const trimmed = householdId.trim();
+      if (!trimmed) return;
+      persistActiveHouseholdId(trimmed);
+      activeHouseholdIdRef.current = trimmed;
+      setActiveHouseholdIdState(trimmed);
+      undoStackRef.current = [];
+      setSelectedItemId(null);
+
+      if (!isRemoteSyncEnabled) return;
+      setSyncStatus("syncing");
+      const remote = await fetchRemoteState(trimmed, stateRef.current.household);
+      if (remote.status === "ok") {
+        const merged: HootState = {
+          ...remote.state,
+          inCartSession: stateRef.current.inCartSession,
+        };
+        stateRef.current = merged;
+        setState(merged);
+        saveState(merged);
+        setSyncStatus("synced");
+        setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
+      } else if (remote.status === "not_found") {
+        const fresh = resetState(refDate);
+        stateRef.current = fresh;
+        setState(fresh);
+        saveState(fresh);
+        const pushed = await pushRemoteState(trimmed, fresh);
+        setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
+        setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
+      } else {
+        setSyncStatus("offline");
+      }
+      const list = await listRemoteHouseholds();
+      if (list) setHouseholds(list);
+    },
+    [isRemoteSyncEnabled, refDate]
+  );
+
+  const createHousehold = useCallback(
+    async (name: string): Promise<HouseholdSummary | null> => {
+      const trimmed = name.trim();
+      if (!trimmed || !isRemoteSyncEnabled) return null;
+      const created = await createRemoteHousehold(trimmed);
+      if (!created) return null;
+      await switchHousehold(created.id);
+      return created;
+    },
+    [isRemoteSyncEnabled, switchHousehold]
+  );
 
   const predictionsById = useMemo(() => {
     const map: Record<string, PredictionResult> = {};
@@ -998,16 +1077,25 @@ export function HootProvider({
       removeMember,
       upsertItem,
       patchItem,
+      refreshProductProfile,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,
       resetDemo,
+      syncStatus,
+      lastSyncedAt,
+      syncNow,
+      activeHouseholdId,
+      households,
+      switchHousehold,
+      createHousehold,
     }),
     [
       state,
       predictionsById,
       refDate,
       activeRoute,
+      settingsTab,
       selectedItemId,
       isAddDialogOpen,
       addDialogPrefill,
@@ -1035,10 +1123,18 @@ export function HootProvider({
       removeMember,
       upsertItem,
       patchItem,
+      refreshProductProfile,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,
       resetDemo,
+      syncStatus,
+      lastSyncedAt,
+      syncNow,
+      activeHouseholdId,
+      households,
+      switchHousehold,
+      createHousehold,
     ]
   );
 
