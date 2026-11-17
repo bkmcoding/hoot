@@ -109,6 +109,8 @@ export interface HootStoreValue {
   referenceDate: Date;
   activeRoute: HootRoute;
   setActiveRoute: (route: HootRoute) => void;
+  settingsTab: SettingsTab;
+  setSettingsTab: (tab: SettingsTab) => void;
   selectedItemId: string | null;
   setSelectedItemId: (id: string | null) => void;
   isAddDialogOpen: boolean;
@@ -197,6 +199,7 @@ export function HootProvider({
   stateRef.current = state;
 
   const [activeRoute, setActiveRoute] = useState<HootRoute>(initialRoute);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("app");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [addDialogPrefill, setAddDialogPrefill] = useState<AddDialogPrefill | null>(null);
@@ -1049,6 +1052,8 @@ export function HootProvider({
       referenceDate: refDate,
       activeRoute,
       setActiveRoute,
+      settingsTab,
+      setSettingsTab,
       selectedItemId,
       setSelectedItemId,
       isAddDialogOpen,
