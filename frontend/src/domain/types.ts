@@ -191,6 +191,7 @@ export interface InCartSession {
 
 export interface HootState {
   version: number;
+  lastUpdated?: string;
   items: Item[];
   household: HouseholdConfig;
   inCartSession: InCartSession;

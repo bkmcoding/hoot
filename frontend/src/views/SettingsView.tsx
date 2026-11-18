@@ -1,17 +1,27 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   MemberAvatar,
   resolveMemberAvatarPreset,
 } from "../components/MemberAvatar";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
+import { createDefaultHousehold } from "../domain/seedData";
 import {
   MEMBER_AVATAR_PRESETS,
   type ConfidenceStrictness,
   type MemberAvatarPreset,
+  type MemberDefaultView,
   type MemberRole,
 } from "../domain/types";
-import { useHootStore } from "../state/useHootStore";
+import { getApiBaseUrl, setApiBaseUrl } from "../state/syncClient";
+import { useHootStore, type SettingsTab } from "../state/useHootStore";
 import { processAvatarFile } from "../utils/avatarImage";
 
 const COMMON_ALLERGENS = [
@@ -44,11 +54,23 @@ export function SettingsView() {
     referenceDate,
     updateSettings,
     addMember,
+    setActiveMember,
     updateMember,
     removeMember,
     resetDemo,
+    syncStatus,
+    lastSyncedAt,
+    syncNow,
+    activeHouseholdId,
+    households,
+    switchHousehold,
+    createHousehold,
+    settingsTab,
+    setSettingsTab,
   } = useHootStore();
 
+  const [newHouseholdName, setNewHouseholdName] = useState("");
+  const [apiUrlDraft, setApiUrlDraft] = useState(() => getApiBaseUrl());
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberRole, setNewMemberRole] = useState<MemberRole>("adult");
   const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
@@ -194,6 +216,21 @@ export function SettingsView() {
     setExpandedMemberId(null);
     setAvatarError(null);
     setDataStatus("Demo dataset restored.");
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % SETTINGS_TABS.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = SETTINGS_TABS.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const target = SETTINGS_TABS[nextIndex];
+      setSettingsTab(target.id);
+      document.getElementById(`settings-tab-${target.id}`)?.focus();
+    }
   };
 
   return (
