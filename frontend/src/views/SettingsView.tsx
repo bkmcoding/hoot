@@ -241,12 +241,48 @@ export function SettingsView() {
             Settings
           </h1>
           <p className="hoot-view-subtitle">
-            Restock windows, dietary rules, data backup, and household user profiles.
+            {settingsTab === "app"
+              ? "Prediction windows, store aisle order, database sync, and data backup."
+              : settingsTab === "dietary"
+                ? "Household-wide allergen flags, dietary preferences, and member restrictions."
+                : "Households, scaling multiplier, and individual member profiles."}
           </p>
         </div>
       </header>
 
-      <div className="hoot-settings-sections">
+      <div
+        className="hoot-settings-tabs"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {SETTINGS_TABS.map((tab, index) => {
+          const isSelected = settingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`settings-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              className={`hoot-settings-tab${isSelected ? " is-active" : ""}`}
+              onClick={() => setSettingsTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className={`hoot-settings-sections${
+          settingsTab !== "app" ? " is-single" : ""
+        }`}
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${settingsTab}`}
+      >
+        {settingsTab === "app" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-advanced-heading"
