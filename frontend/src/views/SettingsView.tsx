@@ -680,7 +680,123 @@ export function SettingsView() {
             </p>
           )}
         </section>
+        )}
 
+        {settingsTab === "app" && (
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-aisles-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-aisles-heading" className="hoot-group-title">
+              Store aisle order
+            </h2>
+            <button
+              type="button"
+              className="hoot-btn-ghost"
+              onClick={() =>
+                updateSettings({ aisleOrder: createDefaultHousehold().aisleOrder })
+              }
+            >
+              Reset order
+            </button>
+          </div>
+          <p className="hoot-settings-note">
+            Controls the walking order used when grouping items in Shop.
+          </p>
+          <ol className="hoot-aisle-order-list" data-testid="settings-aisle-order">
+            {household.aisleOrder.map((aisle, index) => (
+              <li key={aisle} className="hoot-aisle-order-row">
+                <span>
+                  <span className="tabular-nums">{index + 1}.</span> {aisle}
+                </span>
+                <div className="hoot-aisle-order-actions">
+                  <button
+                    type="button"
+                    className="hoot-btn-ghost"
+                    aria-label={`Move ${aisle} up`}
+                    disabled={index === 0}
+                    onClick={() => {
+                      const next = [...household.aisleOrder];
+                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                      updateSettings({ aisleOrder: next });
+                    }}
+                  >
+                    Up
+                  </button>
+                  <button
+                    type="button"
+                    className="hoot-btn-ghost"
+                    aria-label={`Move ${aisle} down`}
+                    disabled={index === household.aisleOrder.length - 1}
+                    onClick={() => {
+                      const next = [...household.aisleOrder];
+                      [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                      updateSettings({ aisleOrder: next });
+                    }}
+                  >
+                    Down
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        )}
+
+        {settingsTab === "app" && (
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-sync-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-sync-heading" className="hoot-group-title">
+              Database &amp; sync
+            </h2>
+            <span className="hoot-group-count tabular-nums">
+              {syncStatus === "synced"
+                ? "Synced"
+                : syncStatus === "syncing"
+                  ? "Syncing…"
+                  : syncStatus === "offline"
+                    ? "Offline (local)"
+                    : "Local"}
+            </span>
+          </div>
+          <div className="hoot-field">
+            <label htmlFor="settings-api-url" className="hoot-label">
+              Backend API URL
+            </label>
+            <div className="hoot-inline-input-row">
+              <input
+                id="settings-api-url"
+                type="url"
+                className="hoot-input"
+                value={apiUrlDraft}
+                onChange={(event) => setApiUrlDraft(event.target.value)}
+                onBlur={() => setApiBaseUrl(apiUrlDraft)}
+              />
+              <button
+                type="button"
+                className="hoot-btn-outline"
+                onClick={() => {
+                  setApiBaseUrl(apiUrlDraft);
+                  void syncNow();
+                }}
+              >
+                Sync now
+              </button>
+            </div>
+          </div>
+          <p className="hoot-settings-note tabular-nums">
+            {lastSyncedAt
+              ? `Last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}.`
+              : "Changes save to local storage immediately and sync when the backend is reachable."}
+          </p>
+        </section>
+        )}
+
+        {settingsTab === "profiles" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-profiles-heading"
