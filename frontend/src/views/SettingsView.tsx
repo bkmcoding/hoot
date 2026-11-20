@@ -854,6 +854,14 @@ export function SettingsView() {
                       }}
                     />
                     <div className="hoot-member-row-actions">
+                      <button
+                        type="button"
+                        className={`hoot-btn-ghost${isActiveMember ? " is-active" : ""}`}
+                        aria-pressed={isActiveMember}
+                        onClick={() => setActiveMember(member.id)}
+                      >
+                        {isActiveMember ? "Active" : "Set active"}
+                      </button>
                       <select
                         aria-label={`Role for ${member.name}`}
                         className="hoot-select hoot-member-role-select"
@@ -1011,6 +1019,140 @@ export function SettingsView() {
                             }
                           }}
                         />
+                      </div>
+
+                      <div className="hoot-settings-grid">
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-tag-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Role tag
+                          </label>
+                          <input
+                            id={`member-tag-${member.id}`}
+                            type="text"
+                            className="hoot-input"
+                            placeholder="e.g. Pantry Lead"
+                            defaultValue={member.statusTag ?? ""}
+                            key={`${member.id}:tag:${member.statusTag ?? ""}`}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.currentTarget.blur();
+                              } else if (event.key === "Escape") {
+                                event.currentTarget.value = member.statusTag ?? "";
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(event) => {
+                              const trimmed = event.target.value.trim();
+                              if (trimmed !== (member.statusTag ?? "")) {
+                                updateMember(member.id, {
+                                  statusTag: trimmed || undefined,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-store-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Preferred store
+                          </label>
+                          <input
+                            id={`member-store-${member.id}`}
+                            type="text"
+                            className="hoot-input"
+                            placeholder="e.g. Trader Joe's"
+                            defaultValue={member.preferredStore ?? ""}
+                            key={`${member.id}:store:${member.preferredStore ?? ""}`}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.currentTarget.blur();
+                              } else if (event.key === "Escape") {
+                                event.currentTarget.value = member.preferredStore ?? "";
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(event) => {
+                              const trimmed = event.target.value.trim();
+                              if (trimmed !== (member.preferredStore ?? "")) {
+                                updateMember(member.id, {
+                                  preferredStore: trimmed || undefined,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-view-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Default start view
+                          </label>
+                          <select
+                            id={`member-view-${member.id}`}
+                            className="hoot-select"
+                            value={member.defaultView ?? "today"}
+                            onChange={(event) =>
+                              updateMember(member.id, {
+                                defaultView: event.target.value as MemberDefaultView,
+                              })
+                            }
+                          >
+                            <option value="today">Today</option>
+                            <option value="shop">Shop</option>
+                            <option value="catalog">Catalog</option>
+                            <option value="planning">Planning</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="hoot-field">
+                        <span className="hoot-label">
+                          Personal allergen flags for {member.name}
+                        </span>
+                        <div
+                          className="hoot-chip-row"
+                          role="group"
+                          aria-label={`Personal allergens for ${member.name}`}
+                        >
+                          {COMMON_ALLERGENS.map((allergen) => {
+                            const memberAllergens = member.allergens ?? [];
+                            const active = memberAllergens.some(
+                              (entry) =>
+                                normalizeAllergenKey(entry) ===
+                                normalizeAllergenKey(allergen)
+                            );
+                            return (
+                              <button
+                                key={allergen}
+                                type="button"
+                                className={`hoot-preset-chip${
+                                  active ? " is-active" : ""
+                                }`}
+                                aria-pressed={active}
+                                onClick={() => {
+                                  const next = active
+                                    ? memberAllergens.filter(
+                                        (entry) =>
+                                          normalizeAllergenKey(entry) !==
+                                          normalizeAllergenKey(allergen)
+                                      )
+                                    : [...memberAllergens, allergen];
+                                  updateMember(member.id, { allergens: next });
+                                }}
+                              >
+                                <span>{allergen}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}

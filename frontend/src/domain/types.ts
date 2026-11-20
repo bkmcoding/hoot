@@ -45,6 +45,7 @@ export interface Purchase {
   store?: string;
   isOutlier?: boolean;
   note?: string;
+  loggedByMemberId?: string | null;
 }
 
 export interface Item {
@@ -83,6 +84,8 @@ export const MEMBER_AVATAR_PRESETS = [
 
 export type MemberAvatarPreset = (typeof MEMBER_AVATAR_PRESETS)[number];
 
+export type MemberDefaultView = "today" | "shop" | "catalog" | "planning";
+
 export interface HouseholdMember {
   id: string;
   name: string;
@@ -90,9 +93,14 @@ export interface HouseholdMember {
   avatarUrl?: string;
   avatarPreset?: MemberAvatarPreset;
   dietaryNote?: string;
+  preferredStore?: string;
+  allergens?: string[];
+  statusTag?: string;
+  defaultView?: MemberDefaultView;
 }
 
 export interface HouseholdConfig {
+  name?: string;
   members: HouseholdMember[];
   activeMemberId?: string | null;
   adults: number;

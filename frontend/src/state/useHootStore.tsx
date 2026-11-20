@@ -399,6 +399,9 @@ export function HootProvider({
         ...(store ? { store } : {}),
         ...(options.isOutlier ? { isOutlier: true } : {}),
         ...(options.note ? { note: options.note } : {}),
+        ...(current.household.activeMemberId
+          ? { loggedByMemberId: current.household.activeMemberId }
+          : {}),
       };
 
       const nextItems = current.items.map((item) =>
@@ -731,7 +734,15 @@ export function HootProvider({
       patch: Partial<
         Pick<
           HouseholdMember,
-          "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+          | "name"
+          | "role"
+          | "avatarUrl"
+          | "avatarPreset"
+          | "dietaryNote"
+          | "preferredStore"
+          | "allergens"
+          | "statusTag"
+          | "defaultView"
         >
       >
     ) => {
@@ -749,6 +760,22 @@ export function HootProvider({
           "dietaryNote" in patch
             ? patch.dietaryNote?.trim() || undefined
             : member.dietaryNote;
+        const nextPreferredStore =
+          "preferredStore" in patch
+            ? patch.preferredStore?.trim() || undefined
+            : member.preferredStore;
+        const nextAllergens =
+          "allergens" in patch
+            ? patch.allergens && patch.allergens.length > 0
+              ? patch.allergens
+              : undefined
+            : member.allergens;
+        const nextStatusTag =
+          "statusTag" in patch
+            ? patch.statusTag?.trim() || undefined
+            : member.statusTag;
+        const nextDefaultView =
+          "defaultView" in patch ? patch.defaultView || undefined : member.defaultView;
         return {
           ...member,
           name: nextName,
@@ -756,6 +783,10 @@ export function HootProvider({
           avatarUrl: nextAvatarUrl,
           avatarPreset: nextAvatarPreset,
           dietaryNote: nextDietaryNote,
+          preferredStore: nextPreferredStore,
+          allergens: nextAllergens,
+          statusTag: nextStatusTag,
+          defaultView: nextDefaultView,
         };
       });
       commitState(buildMemberUpdatedState(current, nextMembers));
