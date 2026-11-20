@@ -34,6 +34,21 @@ const COMMON_ALLERGENS = [
   "Shellfish",
 ] as const;
 
+const DIETARY_PREFERENCES = [
+  "Vegetarian",
+  "Vegan",
+  "Gluten-free",
+  "Dairy-free",
+  "Low-sodium",
+  "Organic-preferred",
+] as const;
+
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "app", label: "Application" },
+  { id: "dietary", label: "Dietary & Allergens" },
+  { id: "profiles", label: "Household & Profiles" },
+];
+
 const AVATAR_PRESET_LABELS: Record<MemberAvatarPreset, string> = {
   sage: "Sage",
   amber: "Amber",
@@ -446,7 +461,9 @@ export function SettingsView() {
             </div>
           )}
         </section>
+        )}
 
+        {settingsTab === "dietary" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-allergens-heading"
@@ -526,8 +543,74 @@ export function SettingsView() {
               </span>
             )}
           </div>
-        </section>
 
+          <div className="hoot-field">
+            <span className="hoot-label">Household dietary preferences</span>
+            <div
+              className="hoot-chip-row"
+              role="group"
+              aria-label="Household dietary preferences"
+            >
+              {DIETARY_PREFERENCES.map((pref) => {
+                const currentPrefs = household.dietaryPreferences ?? [];
+                const active = currentPrefs.some(
+                  (entry) => normalizeAllergenKey(entry) === normalizeAllergenKey(pref)
+                );
+                return (
+                  <button
+                    key={pref}
+                    type="button"
+                    className={`hoot-preset-chip${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      const next = active
+                        ? currentPrefs.filter(
+                            (entry) =>
+                              normalizeAllergenKey(entry) !== normalizeAllergenKey(pref)
+                          )
+                        : [...currentPrefs, pref];
+                      updateSettings({ dietaryPreferences: next });
+                    }}
+                  >
+                    <span>{pref}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="hoot-field">
+            <span className="hoot-label">Member restrictions at a glance</span>
+            <ul className="hoot-aisle-order-list" data-testid="dietary-member-summary">
+              {household.members.map((member) => {
+                const personal = member.allergens ?? [];
+                return (
+                  <li key={member.id} className="hoot-aisle-order-row">
+                    <span>
+                      <strong>{member.name}</strong>
+                      {" — "}
+                      {personal.length > 0 ? personal.join(", ") : "No personal flags"}
+                      {member.dietaryNote ? ` · ${member.dietaryNote}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="hoot-btn-ghost"
+                      onClick={() => {
+                        setSettingsTab("profiles");
+                        setExpandedMemberId(member.id);
+                      }}
+                    >
+                      Edit profile
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+        )}
+
+        {settingsTab === "app" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-data-heading"
