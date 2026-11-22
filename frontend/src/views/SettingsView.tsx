@@ -807,9 +807,119 @@ export function SettingsView() {
             </h2>
             <span className="hoot-group-count tabular-nums">
               {household.members.length}{" "}
-              {household.members.length === 1 ? "member" : "members"}
+              {household.members.length === 1 ? "member" : "members"} ·{" "}
+              {syncStatus === "synced"
+                ? "Synced"
+                : syncStatus === "syncing"
+                  ? "Syncing…"
+                  : syncStatus === "offline"
+                    ? "Offline (local)"
+                    : "Local"}
             </span>
           </div>
+
+          <div className="hoot-settings-grid">
+            <div className="hoot-field">
+              <label htmlFor="settings-household-name" className="hoot-label">
+                Household name
+              </label>
+              <input
+                id="settings-household-name"
+                type="text"
+                className="hoot-input"
+                placeholder="My Household"
+                defaultValue={household.name ?? "My Household"}
+                key={`hh-name:${activeHouseholdId}:${household.name ?? ""}`}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
+                  } else if (event.key === "Escape") {
+                    event.currentTarget.value = household.name ?? "My Household";
+                    event.currentTarget.blur();
+                  }
+                }}
+                onBlur={(event) => {
+                  const next = event.target.value.trim();
+                  if (next && next !== (household.name ?? "")) {
+                    updateSettings({ name: next });
+                  } else if (!next) {
+                    event.target.value = household.name ?? "My Household";
+                  }
+                }}
+              />
+            </div>
+
+            <div className="hoot-field">
+              <label htmlFor="settings-household-select" className="hoot-label">
+                Active household
+              </label>
+              <select
+                id="settings-household-select"
+                className="hoot-select"
+                value={activeHouseholdId}
+                onChange={(event) => {
+                  void switchHousehold(event.target.value);
+                }}
+              >
+                {!households.some((h) => h.id === activeHouseholdId) && (
+                  <option value={activeHouseholdId}>
+                    Current household ({activeHouseholdId.slice(0, 8)})
+                  </option>
+                )}
+                {households.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.memberCount}{" "}
+                    {h.memberCount === 1 ? "member" : "members"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <form
+              className="hoot-field"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const trimmed = newHouseholdName.trim();
+                if (!trimmed) return;
+                const created = await createHousehold(trimmed);
+                if (created) {
+                  setNewHouseholdName("");
+                  setDataStatus(`Created and switched to "${created.name}".`);
+                } else {
+                  setDataStatus("Could not create household while backend is offline.");
+                }
+              }}
+            >
+              <label htmlFor="settings-new-household" className="hoot-label">
+                New household
+              </label>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  id="settings-new-household"
+                  type="text"
+                  className="hoot-input"
+                  placeholder="e.g. Lakehouse Pantry"
+                  value={newHouseholdName}
+                  onChange={(event) => setNewHouseholdName(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="hoot-btn-outline"
+                  disabled={!newHouseholdName.trim()}
+                >
+                  Create
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <p className="hoot-settings-note tabular-nums" data-testid="settings-scaling-summary">
+            Effective household multiplier: <strong>×{weightedHouseholdSize}</strong> (
+            {household.adults} {household.adults === 1 ? "adult" : "adults"},{" "}
+            {household.children} {household.children === 1 ? "child" : "children"}) across{" "}
+            {items.filter((i) => i.scalesWithHousehold && !i.isOneTime).length} scaling
+            staples.
+          </p>
 
           <div
             className="hoot-member-list"
@@ -817,6 +927,7 @@ export function SettingsView() {
           >
             {household.members.map((member) => {
               const isExpanded = expandedMemberId === member.id;
+              const isActiveMember = member.id === household.activeMemberId;
               return (
                 <div
                   key={member.id}
@@ -1202,6 +1313,7 @@ export function SettingsView() {
             </button>
           </form>
         </section>
+        )}
       </div>
     </section>
   );

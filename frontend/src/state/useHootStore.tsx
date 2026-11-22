@@ -140,17 +140,33 @@ export interface HootStoreValue {
     patch: Partial<
       Pick<
         HouseholdMember,
-        "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+        | "name"
+        | "role"
+        | "avatarUrl"
+        | "avatarPreset"
+        | "dietaryNote"
+        | "preferredStore"
+        | "allergens"
+        | "statusTag"
+        | "defaultView"
       >
     >
   ) => void;
   removeMember: (memberId: string) => void;
   upsertItem: (input: UpsertItemInput) => Item;
   patchItem: (itemId: string, patch: Partial<Item>) => void;
+  refreshProductProfile: (barcode: string, profile: ProductProfile) => void;
   deleteItem: (itemId: string) => void;
   toggleOutlierPurchase: (itemId: string, purchaseId: string) => void;
   updatePurchase: (itemId: string, purchaseId: string, patch: Partial<Purchase>) => void;
   resetDemo: () => void;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  syncNow: () => Promise<void>;
+  activeHouseholdId: string;
+  households: HouseholdSummary[];
+  switchHousehold: (householdId: string) => Promise<void>;
+  createHousehold: (name: string) => Promise<HouseholdSummary | null>;
 }
 
 export interface HootProviderProps {
@@ -1071,6 +1087,25 @@ export function HootProvider({
     }
     return map;
   }, [state.items, state.household, refDate]);
+
+  const syncNow = useCallback(async () => {
+    if (!isRemoteSyncEnabled) return;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    setSyncStatus("syncing");
+    const result = await pushRemoteState(
+      activeHouseholdIdRef.current,
+      stateRef.current
+    );
+    setSyncStatus(result.status === "ok" ? "synced" : "offline");
+    if (result.status === "ok") {
+      setLastSyncedAt(new Date().toISOString());
+      const list = await listRemoteHouseholds();
+      if (list) setHouseholds(list);
+    }
+  }, [isRemoteSyncEnabled]);
 
   const value = useMemo<HootStoreValue>(
     () => ({
