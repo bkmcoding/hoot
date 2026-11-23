@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AddOrScanDialog } from "../../frontend/src/components/AddOrScanDialog";
 import { AppShell } from "../../frontend/src/components/AppShell";
 import { parseDate } from "../../frontend/src/domain/prediction";
@@ -260,7 +260,12 @@ describe("AddOrScanDialog", () => {
     );
   });
 
-  it("auto-fills name, brand, pack size, and nutrition preview when entering a new catalog barcode", () => {
+  it("auto-fills name, brand, pack size, and nutrition preview when entering a new catalog barcode", async () => {
+    // The API is asked first; this stub is offline, so the bundled sample fills the form.
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("API offline");
+    }));
+
     const initial = createInitialState(REF_DATE);
     render(
       <HootProvider referenceDate={REF_DATE} initialState={initial}>
@@ -279,7 +284,7 @@ describe("AddOrScanDialog", () => {
 
     const nameInput = within(dialog).getByLabelText(/^item name/i) as HTMLInputElement;
     const brandInput = within(dialog).getByLabelText(/^brand/i) as HTMLInputElement;
-    expect(nameInput.value).toBe("Cinnamon Oat Cereal");
+    await waitFor(() => expect(nameInput.value).toBe("Cinnamon Oat Cereal"));
     expect(brandInput.value).toBe("Hearth & Grain");
 
     const preview = within(dialog).getByTestId("catalog-nutrition-preview");
@@ -294,6 +299,37 @@ describe("AddOrScanDialog", () => {
     expect(Number(screen.getByTestId("harness-item-count").textContent)).toBe(
       initialCount + 1
     );
+
+    vi.unstubAllGlobals();
+  });
+
+  it("warns about a failing check digit as soon as the digits are typed", () => {
+    // The API never answers in this test, so the warning must come from the typed digits.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {}))
+    );
+
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <TodayAndDialogHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "open-intake" }));
+    const dialog = screen.getByRole("dialog", { name: /add or scan/i });
+
+    // One digit typed wrong on the milk barcode.
+    fireEvent.change(within(dialog).getByLabelText(/barcode/i), {
+      target: { value: "0041190468127" },
+    });
+
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      /not valid — check the digits/i
+    );
+
+    vi.unstubAllGlobals();
   });
 
   it("keeps an item in pulledInItemIds and staged in cart when Add to Shop is clicked repeatedly", () => {
