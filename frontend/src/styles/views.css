@@ -1869,118 +1869,116 @@
   color: var(--ink-soft);
 }
 
-.hoot-rhythm-bar-wrap {
-  padding-top: var(--space-4);
-  padding-bottom: var(--space-1);
+.hoot-rhythm-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-1);
+  padding: var(--space-2) 0 var(--space-1);
+  margin: 0;
+  list-style: none;
 }
 
-.hoot-rhythm-bar {
+.hoot-rhythm-step {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+
+.hoot-rhythm-step:first-child {
+  flex: 0 0 auto;
+}
+
+.hoot-rhythm-connector {
   position: relative;
-  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 34px;
+  height: 18px;
+  margin: 0 2px;
+  align-self: flex-start;
+}
+
+.hoot-rhythm-connector-line {
+  width: 100%;
+  height: 0;
+  border-top: 1.5px solid var(--border-strong);
+}
+
+.hoot-rhythm-connector.is-projected .hoot-rhythm-connector-line {
+  border-top-style: dashed;
+  border-top-color: var(--ink-faint);
+}
+
+.hoot-rhythm-gap-pill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-tag);
-  background-color: var(--bg-tinted);
-}
-
-.hoot-rhythm-window {
-  position: absolute;
-  top: 1px;
-  bottom: 1px;
-  border-radius: var(--radius-tag);
-  border: 1px solid var(--border-strong);
-}
-
-.hoot-rhythm-window--overdue {
-  background-color: var(--urgency-overdue-bg);
-  border-color: var(--urgency-overdue-ink);
-}
-
-.hoot-rhythm-window--soon {
-  background-color: var(--urgency-soon-bg);
-  border-color: var(--urgency-soon-ink);
-}
-
-.hoot-rhythm-window--watch {
-  background-color: var(--urgency-watch-bg);
-  border-color: var(--urgency-watch-ink);
-}
-
-.hoot-rhythm-window--steady {
-  background-color: var(--urgency-steady-bg);
-  border-color: var(--sage);
-}
-
-.hoot-rhythm-predicted {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  transform: translateX(-1px);
-  background-color: var(--sage-active);
-}
-
-.hoot-rhythm-today {
-  position: absolute;
-  top: -5px;
-  bottom: -5px;
-  width: 2px;
-  transform: translateX(-1px);
-  background-color: var(--ink-night);
-}
-
-.hoot-rhythm-today-label {
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 4px;
-  border-radius: var(--radius-tag);
-  background-color: var(--ink-night);
-  color: var(--ink-on-accent);
+  background-color: var(--bg-paper);
+  color: var(--ink-soft);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.15;
   white-space: nowrap;
 }
 
-.hoot-rhythm-today[data-align="left"] .hoot-rhythm-today-label {
-  left: 0;
-  transform: none;
+.hoot-rhythm-gap-pill.is-projected {
+  color: var(--ink-faint);
+  border-style: dashed;
 }
 
-.hoot-rhythm-today[data-align="right"] .hoot-rhythm-today-label {
-  left: auto;
-  right: 0;
-  transform: none;
+.hoot-rhythm-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
 }
 
-.hoot-rhythm-dot {
-  position: absolute;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  transform: translate(-50%, -50%);
-  border: 1.5px solid var(--bg-paper);
+.hoot-rhythm-dot-circle {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
   border-radius: var(--radius-tag);
   background-color: var(--sage);
+  border: 2px solid var(--sage);
 }
 
-.hoot-rhythm-gaps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
+.hoot-rhythm-node.is-target .hoot-rhythm-dot-circle {
+  background-color: var(--bg-paper);
+  border: 2px solid var(--sage-active);
 }
 
-.hoot-rhythm-gaps-label {
-  font-size: 0.75rem;
+.hoot-rhythm-node.is-target.is-overdue .hoot-rhythm-dot-circle {
+  border-color: var(--urgency-overdue-ink);
+}
+
+.hoot-rhythm-node.is-target.is-soon .hoot-rhythm-dot-circle {
+  border-color: var(--urgency-soon-ink);
+}
+
+.hoot-rhythm-node.is-target.is-watch .hoot-rhythm-dot-circle {
+  border-color: var(--urgency-watch-ink);
+}
+
+.hoot-rhythm-node-date {
+  font-size: 0.6875rem;
+  font-weight: 600;
   color: var(--ink-soft);
+  white-space: nowrap;
 }
 
-.hoot-rhythm-gap-list {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+.hoot-rhythm-node.is-target .hoot-rhythm-node-date {
+  color: var(--ink-primary);
+  font-weight: 700;
 }
 
 .hoot-rhythm-legend {
