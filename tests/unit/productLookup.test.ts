@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAllergenConflicts,
   listSampleBarcodes,
+  isValidBarcode,
   localProductLookupService,
+  lookupBarcodeAsync,
   lookupByBarcode,
+  mapOpenFoodFactsProduct,
   SAMPLE_PRODUCT_CATALOG,
 } from "../../frontend/src/domain/productLookup";
 import type { Item } from "../../frontend/src/domain/types";
@@ -132,5 +135,111 @@ describe("getAllergenConflicts", () => {
         []
       )
     ).toEqual([]);
+  });
+});
+
+describe("Open Food Facts mapping & async lookup", () => {
+  it("maps an Open Food Facts product payload to ProductProfile and CatalogSuggestion", () => {
+    const mapped = mapOpenFoodFactsProduct("3017620422003", {
+      product_name: "Hazelnut Spread",
+      brands: "Ferrero, Nutella",
+      categories_tags: ["en:breakfasts", "en:spreads"],
+      quantity: "400 g",
+      nutriscore_grade: "e",
+      nova_group: 4,
+      allergens_tags: ["en:milk", "en:nuts", "en:soybeans"],
+      ingredients_text: "Sugar, palm oil, hazelnuts, milk, cocoa, soy lecithin.",
+      nutriments: {
+        "energy-kcal_100g": 539,
+        proteins_100g: 6.3,
+        sugars_100g: 56.3,
+        fiber_100g: 3.4,
+        sodium_100g: 0.042,
+      },
+    });
+
+    expect(mapped).not.toBeNull();
+    expect(mapped!.profile.barcode).toBe("3017620422003");
+    expect(mapped!.profile.brand).toBe("Ferrero");
+    expect(mapped!.profile.packSize).toEqual({ amount: 400, unit: "g" });
+    expect(mapped!.profile.nutrition?.nutriScore).toBe("E");
+    expect(mapped!.profile.nutrition?.novaGroup).toBe(4);
+    expect(mapped!.profile.nutrition?.allergens).toEqual(["Dairy", "Tree nuts", "Soy"]);
+    expect(mapped!.profile.nutrition?.sodiumMg).toBe(42);
+    expect(mapped!.suggestion.name).toBe("Hazelnut Spread");
+    expect(mapped!.suggestion.unit).toBe("pack");
+  });
+
+  it("checks the GS1 check digit before asking the catalog", async () => {
+    for (const entry of SAMPLE_PRODUCT_CATALOG) {
+      expect(isValidBarcode(entry.profile.barcode!)).toBe(true);
+    }
+
+    expect(isValidBarcode("0041190468126")).toBe(true);
+    expect(isValidBarcode("041190468126")).toBe(true);
+    expect(isValidBarcode("0041190468127")).toBe(false);
+    expect(isValidBarcode("0411904")).toBe(false);
+    expect(isValidBarcode("")).toBe(false);
+    expect(isValidBarcode("00411O0468126")).toBe(false);
+
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await lookupBarcodeAsync("0041190468127", [], "http://127.0.0.1:5002");
+    expect(res.kind).toBe("invalid");
+  });
+
+  it("prefers the API catalog over the bundled sample for the same barcode", async () => {
+    const sample = SAMPLE_PRODUCT_CATALOG[1];
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          profile: { barcode: sample.profile.barcode, brand: "Edited Brand" },
+          suggestion: {
+            name: "Edited In Database",
+            category: "Pantry",
+            unit: "box",
+            standardPackUnits: 1,
+            baselineDays: 30,
+            scalesWithHousehold: false,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await lookupBarcodeAsync(
+      sample.profile.barcode!,
+      [],
+      "http://127.0.0.1:5002",
+      "11111111-1111-1111-1111-111111111111"
+    );
+
+    // The household id travels with the request, so private rows stay private.
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/api/products/${sample.profile.barcode}`),
+      expect.objectContaining({
+        headers: { "X-Household-Id": "11111111-1111-1111-1111-111111111111" },
+      })
+    );
+    expect(res.kind).toBe("catalog-hit");
+    if (res.kind === "catalog-hit") {
+      expect(res.suggestion.name).toBe("Edited In Database");
+      expect(res.profile.brand).toBe("Edited Brand");
+    }
+  });
+
+  it("returns local sample hits immediately without network calls", async () => {
+    const sample = SAMPLE_PRODUCT_CATALOG[0];
+    const res = await lookupBarcodeAsync(sample.profile.barcode!, []);
+    expect(res.kind).toBe("catalog-hit");
+    if (res.kind === "catalog-hit") {
+      expect(res.suggestion.name).toBe(sample.suggestion.name);
+    }
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 });
