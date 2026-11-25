@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  fetchCatalogSummaries,
   getAllergenConflicts,
+  isValidBarcode,
   listSampleBarcodes,
+  lookupBarcodeAsync,
   lookupByBarcode,
   normalizeBarcode,
   type CatalogSuggestion,
+  type SampleBarcodeSummary,
 } from "../domain/productLookup";
 import type { ProductProfile } from "../domain/types";
+import { getActiveHouseholdId, getApiBaseUrl, isLocalOnlyMode } from "../state/syncClient";
 import { useHootStore } from "../state/useHootStore";
 import { getFocusableElements } from "../utils/focusable";
+
+interface BarcodeDetectorLike {
+  detect(source: HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
+}
 
 const FALLBACK_CATEGORIES = [
   "Produce",
@@ -25,6 +34,8 @@ interface CatalogMatchState {
   profile: ProductProfile;
   suggestion: CatalogSuggestion;
 }
+
+const INVALID_BARCODE_MESSAGE = "That barcode is not valid — check the digits.";
 
 export function AddOrScanDialog() {
   const {
@@ -47,7 +58,9 @@ export function AddOrScanDialog() {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
-  const sampleBarcodes = useMemo(() => listSampleBarcodes(), []);
+  const [sampleBarcodes, setSampleBarcodes] = useState<SampleBarcodeSummary[]>(() =>
+    listSampleBarcodes()
+  );
   const categoryOptions = useMemo(() => {
     const merged = new Set([...household.aisleOrder, ...FALLBACK_CATEGORIES]);
     return Array.from(merged);
@@ -66,33 +79,233 @@ export function AddOrScanDialog() {
   const [scalesWithHousehold, setScalesWithHousehold] = useState(true);
   const [isOneTime, setIsOneTime] = useState(false);
   const [catalogMatch, setCatalogMatch] = useState<CatalogMatchState | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState<string | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const zxingControlsRef = useRef<{ stop: () => void } | null>(null);
+  const scanRafRef = useRef<number | null>(null);
+  const lookupSeqRef = useRef(0);
+
+  // The catalog lives in the API database; the bundled samples stay as the offline fallback.
+  useEffect(() => {
+    if (isLocalOnlyMode()) return;
+    let cancelled = false;
+    void fetchCatalogSummaries(getApiBaseUrl(), getActiveHouseholdId()).then((remote) => {
+      if (!cancelled && remote.length > 0) setSampleBarcodes(remote);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stopCamera = () => {
+    if (scanRafRef.current !== null) {
+      cancelAnimationFrame(scanRafRef.current);
+      scanRafRef.current = null;
+    }
+    if (zxingControlsRef.current) {
+      try {
+        zxingControlsRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      zxingControlsRef.current = null;
+    }
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    setIsScanning(false);
+  };
+
+  const applyCatalogHit = (
+    profile: ProductProfile,
+    suggestion: CatalogSuggestion
+  ) => {
+    setCatalogMatch({ profile, suggestion });
+    setName(suggestion.name);
+    setBrand(profile.brand ?? "");
+    setCategory(suggestion.category);
+    setUnit(suggestion.unit);
+    setStandardPackUnits(String(suggestion.standardPackUnits));
+    setBaselineDays(String(suggestion.baselineDays));
+    setPreferredStore(suggestion.preferredStore ?? "");
+    setEstimatedPrice(
+      suggestion.estimatedPrice !== undefined
+        ? String(suggestion.estimatedPrice)
+        : ""
+    );
+    setScalesWithHousehold(suggestion.scalesWithHousehold);
+    setIsOneTime(false);
+    setMoreOpen(true);
+  };
 
   const applyBarcodeChange = (nextRaw: string) => {
     setBarcode(nextRaw);
     setErrorMessage(null);
-    const result = lookupByBarcode(nextRaw, items);
-    if (result.kind === "catalog-hit") {
-      setCatalogMatch({
-        profile: result.profile,
-        suggestion: result.suggestion,
-      });
-      setName(result.suggestion.name);
-      setBrand(result.profile.brand ?? "");
-      setCategory(result.suggestion.category);
-      setUnit(result.suggestion.unit);
-      setStandardPackUnits(String(result.suggestion.standardPackUnits));
-      setBaselineDays(String(result.suggestion.baselineDays));
-      setPreferredStore(result.suggestion.preferredStore ?? "");
-      setEstimatedPrice(
-        result.suggestion.estimatedPrice !== undefined
-          ? String(result.suggestion.estimatedPrice)
-          : ""
-      );
-      setScalesWithHousehold(result.suggestion.scalesWithHousehold);
-      setIsOneTime(false);
-    } else {
+    setLookupStatus(null);
+
+    const local = lookupByBarcode(nextRaw, items);
+    if (local.kind === "existing-item") {
       setCatalogMatch(null);
+      return;
+    }
+
+    const digits = normalizeBarcode(nextRaw);
+    const hasBarcodeLength = digits.length >= 8 && digits.length <= 14;
+    const invalidMessage =
+      hasBarcodeLength && !isValidBarcode(digits) ? INVALID_BARCODE_MESSAGE : null;
+
+    if (isLocalOnlyMode()) {
+      // Local-only pages stay off the network, so the bundled catalog is the only catalog.
+      if (local.kind === "catalog-hit") {
+        applyCatalogHit(local.profile, local.suggestion);
+      } else {
+        setCatalogMatch(null);
+        setLookupStatus(invalidMessage);
+      }
+      setIsLookingUp(false);
+      return;
+    }
+
+    setCatalogMatch(null);
+    if (!hasBarcodeLength) {
+      setIsLookingUp(false);
+      return;
+    }
+
+    const seq = ++lookupSeqRef.current;
+    setIsLookingUp(true);
+    // Show a failing check digit at once; a stored row can still resolve below.
+    setLookupStatus(invalidMessage ?? "Searching catalog…");
+    void lookupBarcodeAsync(digits, items, getApiBaseUrl(), getActiveHouseholdId()).then((asyncRes) => {
+      if (lookupSeqRef.current !== seq) return;
+      setIsLookingUp(false);
+      if (asyncRes.kind === "catalog-hit") {
+        applyCatalogHit(asyncRes.profile, asyncRes.suggestion);
+        setLookupStatus("Matched from catalog");
+      } else if (asyncRes.kind === "invalid") {
+        setLookupStatus(INVALID_BARCODE_MESSAGE);
+      } else if (asyncRes.kind === "not-found") {
+        setLookupStatus("No catalog match — enter details manually.");
+      } else {
+        setLookupStatus(null);
+      }
+    });
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    if (
+      typeof window === "undefined" ||
+      typeof navigator?.mediaDevices?.getUserMedia !== "function"
+    ) {
+      setCameraError(
+        "Camera access requires HTTPS or localhost. Enter or paste a barcode below."
+      );
+      return;
+    }
+
+    const win = window as unknown as {
+      BarcodeDetector?: new (opts?: { formats: string[] }) => BarcodeDetectorLike;
+    };
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setIsScanning(true);
+
+      if (win.BarcodeDetector) {
+        const detector = new win.BarcodeDetector({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr_code"],
+        });
+
+        const attachAndScan = () => {
+          const video = videoRef.current;
+          if (!video) {
+            scanRafRef.current = requestAnimationFrame(attachAndScan);
+            return;
+          }
+          if (video.srcObject !== stream) {
+            video.srcObject = stream;
+            void video.play().catch(() => {});
+          }
+          const tick = async () => {
+            if (!streamRef.current || !videoRef.current) return;
+            if (videoRef.current.readyState >= 2) {
+              try {
+                const codes = await detector.detect(videoRef.current);
+                const hit = codes.find(
+                  (c) => typeof c.rawValue === "string" && c.rawValue.trim()
+                );
+                if (hit?.rawValue) {
+                  stopCamera();
+                  applyBarcodeChange(hit.rawValue.trim());
+                  return;
+                }
+              } catch {
+                // ignore transient frame decode errors
+              }
+            }
+            scanRafRef.current = requestAnimationFrame(() => {
+              void tick();
+            });
+          };
+          scanRafRef.current = requestAnimationFrame(() => {
+            void tick();
+          });
+        };
+
+        scanRafRef.current = requestAnimationFrame(attachAndScan);
+        return;
+      }
+
+      // Universal fallback via @zxing/browser for Windows Chrome/Edge, Firefox, and Safari
+      const { BrowserMultiFormatReader } = await import("@zxing/browser");
+      const reader = new BrowserMultiFormatReader();
+
+      const attachZxing = () => {
+        const video = videoRef.current;
+        if (!video) {
+          scanRafRef.current = requestAnimationFrame(attachZxing);
+          return;
+        }
+        void reader
+          .decodeFromStream(stream, video, (result) => {
+            const text = result?.getText()?.trim();
+            if (text) {
+              stopCamera();
+              applyBarcodeChange(text);
+            }
+          })
+          .then((controls) => {
+            if (!streamRef.current) {
+              controls.stop();
+            } else {
+              zxingControlsRef.current = controls;
+            }
+          })
+          .catch(() => {
+            stopCamera();
+            setCameraError("Could not start barcode decoder on this camera.");
+          });
+      };
+
+      scanRafRef.current = requestAnimationFrame(attachZxing);
+    } catch {
+      stopCamera();
+      setCameraError("Camera permission was denied or no camera was found.");
     }
   };
 
@@ -103,6 +316,7 @@ export function AddOrScanDialog() {
       wasOpenRef.current = true;
     } else if (!isAddDialogOpen && wasOpenRef.current) {
       wasOpenRef.current = false;
+      stopCamera();
       const previous = previousFocusRef.current;
       previousFocusRef.current = null;
       if (previous && previous.isConnected) {
@@ -130,29 +344,12 @@ export function AddOrScanDialog() {
     setScalesWithHousehold(true);
     setIsOneTime(false);
     setCatalogMatch(null);
+    setMoreOpen(false);
     setName(initialName);
 
     if (initialBarcode) {
-      const result = lookupByBarcode(initialBarcode, items);
-      if (result.kind === "catalog-hit") {
-        setCatalogMatch({
-          profile: result.profile,
-          suggestion: result.suggestion,
-        });
-        setName(result.suggestion.name);
-        setBrand(result.profile.brand ?? "");
-        setCategory(result.suggestion.category);
-        setUnit(result.suggestion.unit);
-        setStandardPackUnits(String(result.suggestion.standardPackUnits));
-        setBaselineDays(String(result.suggestion.baselineDays));
-        setPreferredStore(result.suggestion.preferredStore ?? "");
-        setEstimatedPrice(
-          result.suggestion.estimatedPrice !== undefined
-            ? String(result.suggestion.estimatedPrice)
-            : ""
-        );
-        setScalesWithHousehold(result.suggestion.scalesWithHousehold);
-      }
+      // Same catalog-first path as a typed or scanned barcode.
+      applyBarcodeChange(initialBarcode);
     }
 
     const frame = requestAnimationFrame(() => {
@@ -338,9 +535,65 @@ export function AddOrScanDialog() {
         </div>
 
         <div className="hoot-dialog-body">
+          <div className="hoot-scan-hero">
+            <button
+              type="button"
+              className={`hoot-scan-hero-btn${isScanning ? " is-active" : ""}`}
+              onClick={() => {
+                if (isScanning) {
+                  stopCamera();
+                } else {
+                  void startCamera();
+                }
+              }}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7V5a1 1 0 0 1 1-1h2" />
+                <path d="M17 4h2a1 1 0 0 1 1 1v2" />
+                <path d="M20 17v2a1 1 0 0 1-1 1h-2" />
+                <path d="M7 20H5a1 1 0 0 1-1-1v-2" />
+                <path d="M7 9v6" />
+                <path d="M11 9v6" />
+                <path d="M14 9v6" />
+                <path d="M17 9v6" />
+              </svg>
+              <span>
+                {isScanning ? "Stop camera scanner" : "Scan barcode with camera"}
+              </span>
+            </button>
+            {cameraError && (
+              <p className="hoot-inline-error" role="alert">
+                {cameraError}
+              </p>
+            )}
+            {isScanning && (
+              <div className="hoot-camera-scanner" data-testid="camera-scanner">
+                <video
+                  ref={videoRef}
+                  className="hoot-camera-video"
+                  playsInline
+                  muted
+                />
+                <span className="hoot-settings-note">
+                  Point your camera at a UPC or EAN barcode…
+                </span>
+              </div>
+            )}
+          </div>
+
           <div className="hoot-field">
             <label htmlFor="hoot-barcode-input" className="hoot-label">
-              Barcode / UPC
+              Or enter Barcode / UPC
             </label>
             <input
               ref={barcodeInputRef}
@@ -352,6 +605,11 @@ export function AddOrScanDialog() {
               value={barcode}
               onChange={(event) => applyBarcodeChange(event.target.value)}
             />
+            {(isLookingUp || lookupStatus) && (
+              <p className="hoot-settings-note" role="status">
+                {lookupStatus}
+              </p>
+            )}
           </div>
 
           <div
@@ -450,7 +708,7 @@ export function AddOrScanDialog() {
             <form className="hoot-intake-form" onSubmit={handleSubmitNewItem}>
               {normalizedBarcode && !catalogMatch && (
                 <p className="hoot-inline-note">
-                  No local catalog match for{" "}
+                  No catalog match for{" "}
                   <span className="tabular-nums">{normalizedBarcode}</span> — enter
                   details manually below.
                 </p>
@@ -549,20 +807,6 @@ export function AddOrScanDialog() {
                 </div>
 
                 <div className="hoot-field">
-                  <label htmlFor="hoot-item-brand" className="hoot-label">
-                    Brand
-                  </label>
-                  <input
-                    id="hoot-item-brand"
-                    type="text"
-                    className="hoot-input"
-                    placeholder="Optional"
-                    value={brand}
-                    onChange={(event) => setBrand(event.target.value)}
-                  />
-                </div>
-
-                <div className="hoot-field">
                   <label htmlFor="hoot-item-category" className="hoot-label">
                     Category / Aisle
                   </label>
@@ -623,56 +867,81 @@ export function AddOrScanDialog() {
                     onChange={(event) => setBaselineDays(event.target.value)}
                   />
                 </div>
-
-                <div className="hoot-field">
-                  <label htmlFor="hoot-item-store" className="hoot-label">
-                    Preferred store
-                  </label>
-                  <input
-                    id="hoot-item-store"
-                    type="text"
-                    className="hoot-input"
-                    placeholder="e.g. Corner Market"
-                    value={preferredStore}
-                    onChange={(event) => setPreferredStore(event.target.value)}
-                  />
-                </div>
-
-                <div className="hoot-field">
-                  <label htmlFor="hoot-item-price" className="hoot-label">
-                    Typical price ($)
-                  </label>
-                  <input
-                    id="hoot-item-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="hoot-input tabular-nums"
-                    placeholder="0.00"
-                    value={estimatedPrice}
-                    onChange={(event) => setEstimatedPrice(event.target.value)}
-                  />
-                </div>
-
-                <div className="hoot-field">
-                  <label htmlFor="hoot-item-member" className="hoot-label">
-                    Assigned to
-                  </label>
-                  <select
-                    id="hoot-item-member"
-                    className="hoot-select"
-                    value={assignedToMemberId}
-                    onChange={(event) => setAssignedToMemberId(event.target.value)}
-                  >
-                    <option value="">Shared</option>
-                    {household.members.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
+
+              <details
+                className="hoot-more-details"
+                open={moreOpen}
+                onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+              >
+                <summary className="hoot-more-details-summary">
+                  More details (brand, store, price, member)
+                </summary>
+                <div className="hoot-form-grid hoot-more-details-body">
+                  <div className="hoot-field">
+                    <label htmlFor="hoot-item-brand" className="hoot-label">
+                      Brand
+                    </label>
+                    <input
+                      id="hoot-item-brand"
+                      type="text"
+                      className="hoot-input"
+                      placeholder="Optional"
+                      value={brand}
+                      onChange={(event) => setBrand(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="hoot-field">
+                    <label htmlFor="hoot-item-store" className="hoot-label">
+                      Preferred store
+                    </label>
+                    <input
+                      id="hoot-item-store"
+                      type="text"
+                      className="hoot-input"
+                      placeholder="e.g. Corner Market"
+                      value={preferredStore}
+                      onChange={(event) => setPreferredStore(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="hoot-field">
+                    <label htmlFor="hoot-item-price" className="hoot-label">
+                      Typical price ($)
+                    </label>
+                    <input
+                      id="hoot-item-price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="hoot-input tabular-nums"
+                      placeholder="0.00"
+                      value={estimatedPrice}
+                      onChange={(event) => setEstimatedPrice(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="hoot-field">
+                    <label htmlFor="hoot-item-member" className="hoot-label">
+                      Assigned to
+                    </label>
+                    <select
+                      id="hoot-item-member"
+                      className="hoot-select"
+                      value={assignedToMemberId}
+                      onChange={(event) => setAssignedToMemberId(event.target.value)}
+                    >
+                      <option value="">Shared</option>
+                      {household.members.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </details>
 
               <div className="hoot-checkbox-group">
                 <label className="hoot-checkbox-row">
