@@ -119,6 +119,35 @@ function StoreHarness() {
   );
 }
 
+function ProfileRefreshHarness() {
+  const store = useHootStore();
+  const brandOf = (id: string) =>
+    store.items.find((item) => item.id === id)?.productProfile?.brand ?? "";
+  const barcodeOf = (id: string) =>
+    store.items.find((item) => item.id === id)?.productProfile?.barcode ?? "";
+
+  return (
+    <div>
+      <div data-testid="brand-milk">{brandOf("item-whole-milk")}</div>
+      <div data-testid="barcode-milk">{barcodeOf("item-whole-milk")}</div>
+      <div data-testid="brand-copy">{brandOf("item-milk-copy")}</div>
+      <div data-testid="barcode-copy">{barcodeOf("item-milk-copy")}</div>
+      <button
+        type="button"
+        onClick={() =>
+          store.refreshProductProfile("0041190468126", {
+            barcode: "0041190468126",
+            brand: "New Brand",
+            nutrition: { nutriScore: "A", allergens: [] },
+          })
+        }
+      >
+        refresh-profile
+      </button>
+    </div>
+  );
+}
+
 describe("useHootStore & HootProvider", () => {
   afterEach(() => {
     cleanup();
@@ -135,6 +164,36 @@ describe("useHootStore & HootProvider", () => {
     }
 
     expect(() => render(<Orphan />)).toThrow(/HootProvider/i);
+  });
+
+  it("refreshes the copied product profile on every item with the same barcode", () => {
+    const initial = createInitialState(REF_DATE);
+    const milk = initial.items.find((item) => item.id === "item-whole-milk")!;
+    initial.items = [
+      ...initial.items,
+      {
+        ...milk,
+        id: "item-milk-copy",
+        name: "Milk copy",
+        productProfile: { barcode: "041190468126", brand: "Old Brand" },
+      },
+    ];
+
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <ProfileRefreshHarness />
+      </HootProvider>
+    );
+
+    expect(screen.getByTestId("brand-copy").textContent).toBe("Old Brand");
+
+    fireEvent.click(screen.getByRole("button", { name: "refresh-profile" }));
+
+    expect(screen.getByTestId("brand-milk").textContent).toBe("New Brand");
+    expect(screen.getByTestId("brand-copy").textContent).toBe("New Brand");
+    // Each item keeps the barcode form it already stored.
+    expect(screen.getByTestId("barcode-milk").textContent).toBe("0041190468126");
+    expect(screen.getByTestId("barcode-copy").textContent).toBe("041190468126");
   });
 
   it("logs a purchase, updates predictions, persists to localStorage, and supports undo", () => {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("Inspector, responsive push-detail, and Planning batching", () => {
   test("desktop split inspector switches tabs and outlier toggling updates prediction", async ({
@@ -17,7 +17,6 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
     const inspector = page.getByTestId("item-inspector");
     await expect(inspector).toBeVisible();
     await expect(milkRow).toBeVisible();
-    await expect(inspector.getByRole("meter")).toBeVisible();
     await expect(inspector.getByTestId("horizon-lane")).toBeVisible();
 
     // Close button slides subsection back closed cleanly without showing "No item selected"

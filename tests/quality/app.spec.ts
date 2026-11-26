@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900, isDesktop: true },
@@ -204,6 +205,7 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
       ).toBeHidden();
 
       await navigateViaShell(page, "Settings", viewport.isDesktop);
+      await page.getByRole("tab", { name: "Household & Profiles" }).click();
       await page.getByRole("button", { name: "Edit profile for Alex" }).click();
       await expect(
         page.getByTestId("member-profile-panel-member-alex")

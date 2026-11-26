@@ -905,12 +905,6 @@ export function ItemInspector({
             )}
           </p>
 
-          <DueBar
-            depletion={depletionFor(selectedItem, prediction, referenceDate)}
-            compact={false}
-            showLabel
-          />
-
           <HorizonLane
             item={selectedItem}
             prediction={prediction}
@@ -957,17 +951,36 @@ export function ItemInspector({
                               : "—"}
                           </span>
                         </div>
-                        {(purchase.store || purchase.note || purchase.isOutlier) && (
-                          <div className="hoot-purchase-meta">
-                            {purchase.isOutlier && (
-                              <span className="hoot-tag hoot-tag--neutral">
-                                Outlier
-                              </span>
-                            )}
-                            {purchase.store && <span>{purchase.store}</span>}
-                            {purchase.note && <span>{purchase.note}</span>}
-                          </div>
-                        )}
+                        {(purchase.store ||
+                          purchase.note ||
+                          purchase.isOutlier ||
+                          purchase.loggedByMemberId) && (() => {
+                          const loggedBy = purchase.loggedByMemberId
+                            ? household.members.find(
+                                (m) => m.id === purchase.loggedByMemberId
+                              )
+                            : undefined;
+                          if (
+                            !purchase.store &&
+                            !purchase.note &&
+                            !purchase.isOutlier &&
+                            !loggedBy
+                          ) {
+                            return null;
+                          }
+                          return (
+                            <div className="hoot-purchase-meta">
+                              {purchase.isOutlier && (
+                                <span className="hoot-tag hoot-tag--neutral">
+                                  Outlier
+                                </span>
+                              )}
+                              {loggedBy && <span>Logged by {loggedBy.name}</span>}
+                              {purchase.store && <span>{purchase.store}</span>}
+                              {purchase.note && <span>{purchase.note}</span>}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="hoot-purchase-actions">
