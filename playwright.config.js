@@ -12,7 +12,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "node tools/serve-frontend.mjs",
+    command: "npm run build && node tools/serve-frontend.mjs",
     env: { PORT: "4173" },
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
