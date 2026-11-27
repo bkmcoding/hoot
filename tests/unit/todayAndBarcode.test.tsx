@@ -10,7 +10,8 @@ import { TodayView } from "../../frontend/src/views/TodayView";
 const REF_DATE = parseDate("2026-11-26");
 
 function TodayAndDialogHarness() {
-  const { items, selectedItemId, activeRoute, openAddDialog } = useHootStore();
+  const { items, selectedItemId, activeRoute, inCartSession, openAddDialog } =
+    useHootStore();
   const milk = items.find((item) => item.id === "item-whole-milk");
   return (
     <div>
@@ -18,6 +19,12 @@ function TodayAndDialogHarness() {
       <div data-testid="harness-milk-purchases">{milk?.purchases.length ?? 0}</div>
       <div data-testid="harness-selected-id">{selectedItemId ?? ""}</div>
       <div data-testid="harness-route">{activeRoute}</div>
+      <div data-testid="harness-pulled-in">
+        {inCartSession.pulledInItemIds.join(",")}
+      </div>
+      <div data-testid="harness-milk-staged">
+        {String(Boolean(inCartSession.entries["item-whole-milk"]?.checked))}
+      </div>
       <button type="button" onClick={() => openAddDialog()}>
         open-intake
       </button>
@@ -112,6 +119,23 @@ describe("TodayView", () => {
     });
     fireEvent.click(snoozeBtn);
     expect(screen.getByRole("button", { name: /^undo$/i })).toBeInTheDocument();
+  });
+
+  it("does not render an empty On Track (0) section when search matches only a Watch item", () => {
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <TodayAndDialogHarness />
+      </HootProvider>
+    );
+
+    const searchInput = screen.getByRole("searchbox", { name: /search today/i });
+    fireEvent.change(searchInput, { target: { value: "almond butter" } });
+
+    expect(screen.getByRole("heading", { name: "Watch" })).toBeInTheDocument();
+    expect(screen.getByTestId("today-row-item-almond-butter")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /on track/i })).toBeNull();
+    expect(screen.queryByText(/on track \(0\)/i)).toBeNull();
   });
 });
 
@@ -213,5 +237,42 @@ describe("AddOrScanDialog", () => {
     expect(Number(screen.getByTestId("harness-item-count").textContent)).toBe(
       initialCount + 1
     );
+  });
+
+  it("keeps an item in pulledInItemIds and staged in cart when Add to Shop is clicked repeatedly", () => {
+    const initial = createInitialState(REF_DATE);
+    initial.inCartSession.pulledInItemIds = ["item-whole-milk"];
+
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <TodayAndDialogHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "open-intake" }));
+    const firstDialog = screen.getByRole("dialog", { name: /add or scan/i });
+    fireEvent.change(within(firstDialog).getByLabelText(/barcode/i), {
+      target: { value: "0041190468126" },
+    });
+    fireEvent.click(within(firstDialog).getByRole("button", { name: /add to shop/i }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("harness-route").textContent).toBe("shop");
+    expect(screen.getByTestId("harness-pulled-in").textContent).toContain(
+      "item-whole-milk"
+    );
+    expect(screen.getByTestId("harness-milk-staged").textContent).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "open-intake" }));
+    const secondDialog = screen.getByRole("dialog", { name: /add or scan/i });
+    fireEvent.change(within(secondDialog).getByLabelText(/barcode/i), {
+      target: { value: "0041190468126" },
+    });
+    fireEvent.click(within(secondDialog).getByRole("button", { name: /add to shop/i }));
+
+    expect(screen.getByTestId("harness-pulled-in").textContent).toContain(
+      "item-whole-milk"
+    );
+    expect(screen.getByTestId("harness-milk-staged").textContent).toBe("true");
   });
 });

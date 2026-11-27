@@ -378,7 +378,9 @@ export function AddOrScanDialog() {
                     if (!inCartSession.entries[matchedItem.id]?.checked) {
                       toggleCart(matchedItem.id);
                     }
-                    pullItemIntoTrip(matchedItem.id);
+                    if (!inCartSession.pulledInItemIds.includes(matchedItem.id)) {
+                      pullItemIntoTrip(matchedItem.id);
+                    }
                     setActiveRoute("shop");
                     closeAddDialog();
                   }}

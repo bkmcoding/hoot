@@ -427,7 +427,7 @@
 }
 
 .hoot-sample-chip {
-  min-height: 34px;
+  min-height: var(--touch-target);
   padding: 4px var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
@@ -632,6 +632,10 @@
   .hoot-input,
   .hoot-toggle-chip {
     min-height: 36px;
+  }
+
+  .hoot-sample-chip {
+    min-height: 34px;
   }
 
   .hoot-stream-row {

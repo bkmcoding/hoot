@@ -281,6 +281,7 @@ export function TodayView() {
     [showWatchUpfront, watch, steady]
   );
 
+  const visibleOnTrack = isSearching ? steady : onTrackEntries;
   const dueTotal = overdue.length + dueSoon.length;
   const showOnTrackList = isSearching || onTrackExpanded;
 
@@ -438,7 +439,7 @@ export function TodayView() {
         </div>
       )}
 
-      {onTrackEntries.length > 0 && (
+      {visibleOnTrack.length > 0 && (
         <div className="hoot-stream-group hoot-stream-group--quiet">
           {!isSearching ? (
             <button
@@ -448,7 +449,7 @@ export function TodayView() {
               onClick={() => setOnTrackExpanded((prev) => !prev)}
             >
               <span className="hoot-group-title">
-                On Track (<span className="tabular-nums">{onTrackEntries.length}</span>)
+                On Track (<span className="tabular-nums">{visibleOnTrack.length}</span>)
               </span>
               <span className="hoot-collapse-hint">
                 {onTrackExpanded ? "Hide" : "Show"}
@@ -458,14 +459,14 @@ export function TodayView() {
             <div className="hoot-group-header">
               <h2 className="hoot-group-title">On Track</h2>
               <span className="hoot-group-count tabular-nums">
-                {steady.length}
+                {visibleOnTrack.length}
               </span>
             </div>
           )}
 
           {showOnTrackList && (
             <ul className="hoot-stream-list">
-              {(isSearching ? steady : onTrackEntries).map((entry) => (
+              {visibleOnTrack.map((entry) => (
                 <TodayItemRow
                   key={entry.item.id}
                   entry={entry}
