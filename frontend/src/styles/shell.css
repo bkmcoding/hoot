@@ -63,6 +63,13 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.hoot-mobile-header .hoot-brand {
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-control);
+}
+
 .hoot-add-trigger {
   display: inline-flex;
   align-items: center;
