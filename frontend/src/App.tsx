@@ -1,6 +1,7 @@
 import { AddOrScanDialog } from "./components/AddOrScanDialog";
 import { AppShell } from "./components/AppShell";
 import { HootProvider, useHootStore } from "./state/useHootStore";
+import { ShopView } from "./views/ShopView";
 import { TodayView } from "./views/TodayView";
 
 const ROUTE_SUMMARIES = {
@@ -33,6 +34,15 @@ function ActiveRouteContent() {
     return (
       <>
         <TodayView />
+        <AddOrScanDialog />
+      </>
+    );
+  }
+
+  if (activeRoute === "shop") {
+    return (
+      <>
+        <ShopView />
         <AddOrScanDialog />
       </>
     );
