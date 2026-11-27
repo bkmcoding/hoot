@@ -1,73 +1,59 @@
-# Product
+# Hoot — Product Specification
 
-<!-- impeccable:product-schema 1 -->
+Hoot tracks household items, predicts when you will need to buy them again, and clears them smoothly during a shopping run.
 
-## Platform
+## Core Principles
 
-web
+- **One connected flow:** Everyday actions take one tap; deeper controls stay tucked away until needed.
+- **Phone-first speed, desktop depth:** Phones prioritize checking what is due, quick logging, and effortless in-store runs. Desktop provides a seated workbench for multi-week planning, pattern tuning, and product/nutrition inspection.
+- **Honest predictions, zero nag:** Estimates adapt from real purchase history and soft snooze/skip signals without interrupting checkout with questionnaires.
+- **Nutrition as household fit, not calorie diaries:** Product profiles inform pack-size consumption math, ingredient quality, and allergen/dietary fit rather than daily meal logging.
 
-## Users
+## Cross-Device Information Architecture
 
-- **Primary user:** One person or household shopper managing recurring pantry and household consumables who wants fewer forgotten staples and fewer accidental duplicate purchases.
-- **Context of use:** Quick mobile or desktop check-ins at home, in the kitchen/pantry, or standing in a store aisle.
-- **Primary job:** See what is running low or due next, and log a purchase in seconds without manual stocktaking.
+### Phone (`< 768px` — Primary On-the-Go Experience)
 
-## Product Purpose
+Header displays the Hoot mark/wordmark and a fast primary trigger (`+ Add` / barcode quick-intake), paired with a 4-destination bottom tab bar:
 
-Hoot is a predictive household inventory tracker for people who want a shopping list that writes itself. Instead of demanding that users constantly count units, remember what is low, or maintain manual lists, Hoot records purchases, learns each staple's consumption rhythm, and quietly predicts the next restock date.
+1. **Today:** Urgency-ordered action stream (*Overdue*, *Due Soon*, plus a quiet collapsed/searchable *On Track* section). Supports 1-tap purchase logging and quick snooze/deferral with Undo. Selecting an item pushes a focused Mobile Item Detail view showing the rhythm summary, purchase history, prediction tuning (when Advanced Mode is enabled), and Product & Nutrition details.
+2. **Shop:** Staged in-cart Shopping Run grouped by store aisle/category. Checking an item moves it into a reversible in-cart state (defaulting to standard pack quantity and last known price, editable inline without blocking modals) persisted across reloads in `localStorage`. Supports per-trip skip or pull-in. **Finish trip** commits all in-cart items as purchases together and shows a clean summary receipt; **Discard run** clears the session.
+3. **Pantry:** Full household item catalog with instant search, category filter, one-off needs, and barcode/manual intake. When an entered or scanned barcode matches an existing Pantry item, the intake sheet prevents duplicates by offering **Quick-log purchase** or **Open item / Add to Shop**. Subtle conflict flags highlight household dietary or allergen mismatches.
+4. **Settings:** Household Profile, Dietary & Allergen Flags, Prediction Defaults, Data/Demo Reset, and an **Advanced Mode** toggle.
 
-## Positioning
+### Desktop (`>= 768px` — Seated Workbench)
 
-Unlike manual shopping list apps that require active memory and maintenance before items run out, or complex inventory management software requiring tedious stock increment/decrement, Hoot models an item's purchase log as a discrete time series to project restock intervals automatically with zero daily inventory bookkeeping.
+Left navigation rail (`Today`, `Shop`, `Pantry`, `Planning`, `Settings`) on the `#f5efe3` cream ground.
 
-## Operating Context
+- **Persistent Split Inspector (`Today` & `Pantry`):** Selecting an item keeps the list anchored on the left and opens a right-hand inspector with two sub-tabs:
+  - **Rhythm & Prediction:** Horizontal rhythm interval track, predicted restock window and confidence band, household-adjusted burn rate, explicit prediction correction, per-purchase outlier flags, per-item cadence overrides, and editable purchase history.
+  - **Product & Nutrition:** UPC/barcode metadata, brand, pack size/servings (feeding consumption math), **Nutri-Score / NOVA** grade badges, key macros/ingredients summary, and automatic household allergen/dietary conflict flags.
+- **Planning (Desktop-native):** Combines a read-only multi-week restock forecast (clustered by week/store cadence) with optional lightweight trip batching that stages named upcoming trips directly into `Shop`.
+- **Settings:** Multi-section view with clean inline controls for Household Profile, Prediction & Pattern Controls, Dietary & Allergen Rules, and Data Management.
 
-- Household environments where high-friction data entry leads to abandoned tracking.
-- Fast, low-attention interactions: checking upcoming needs before shopping or logging a receipt/purchase immediately after buying.
-- Natural divide between recurring staples (milk, eggs, paper towels, soap) with learnable purchase frequencies, and irregular one-time purchases (birthday candles, light bulbs) that must not contaminate statistical predictions.
+## Progressive Disclosure: Simple vs. Advanced Mode
 
-## Capabilities and Constraints
+- **Simple (always visible):** Household size (adults, children), default shopping cadence / lead-time buffer (`0–4` days before predicted run-out), per-item pause/away mode, and household dietary/allergen flags.
+- **Advanced Mode (explicit toggle in mobile Settings; dedicated section on desktop & item detail):**
+  - Recency weighting (fast adaptation vs. long-term stability)
+  - Seasonality sensitivity toggle
+  - Confidence/buffer strictness
+  - Per-item `scalesWithHousehold` toggle (shared staples scale; fixed items such as pet or personal supplies do not)
+  - Per-item custom cycle lock and per-purchase `isOutlier` exclusion
 
-- **Confirmed capabilities:**
-  - Tracked recurring items with category, unit, and threshold settings.
-  - Interval-based prediction engine: initial fallback to manual restock threshold until 3 purchase logs exist, switching to interval learning / regression once sufficient history is accumulated.
-  - Urgency-ranked restock dashboard with a focused Next Up horizon lane, queue search, and persisted **Spacious / Dense** density.
-  - Dense dashboard compacts the queue into one ledger and folds **Steady** rows (more than seven days out) behind an explicit, counted summary band; search and the Next Up decision are never folded.
-  - Horizon schedule calendar with default 7-day view and expandable 14-day view.
-  - Item detail view featuring a next-restock answer with a likely window, a buying-rhythm ledger of purchases and gaps, plain-language confidence and spending detail, and inline purchase editing.
-  - Dedicated one-time checklist for irregular items explicitly excluded from prediction algorithms.
-  - Prediction checks: an optional one-tap **Was Hoot right?** review on the finish receipt, plus **Still have some** on an overdue **Next up**, both of which correct a false estimate without creating a purchase.
-  - Two switchable built-in demo samples: a six-staple starter household for first-run clarity, and a 38-staple, six-one-time-need busy household with deep purchase histories for judging scale, density, and scanning.
-- **Technical constraints & scope:**
-  - Current implementation: Standalone client-side web application (vanilla JavaScript, HTML5, CSS3) backed by localStorage and local sample seed data.
-  - Planned backend: ASP.NET Core Web API with PostgreSQL database via Entity Framework Core, transitioning prediction logic server-side.
-  - Optional future capabilities: Barcode lookup (Open Food Facts / UPCitemdb integration), household sharing, and price trend analysis.
-  - Current constraints: No authentication or external network dependencies in the current client demo.
+## ML-Ready Prediction Boundary (`PredictionProvider`)
 
-## Brand Commitments
+Prediction math lives behind a pure TypeScript `PredictionProvider` contract accepting `(item, purchaseHistory, householdConfig, referenceDate)` and returning `{ predictedDate, windowStart, windowEnd, daysRemaining, confidence, status, modelBasis, intervals }`:
 
-- **Name:** Hoot.
-- **Voice & Tone:** Calm, tactile, quiet, and wise — like an owl observing the pantry.
-- **Visual identity commitments (from DESIGN.md):** "Warm Ledger" aesthetic — warm cream paper canvas, understated earth inks (sage, terracotta, amber, night), crisp hairline borders, tabular numerals, and deliberate restraint.
-- **Strict identity bans:** No cartoon or mascot owl illustrations, no dark mode / night theme, no glowing gradients or decorative novelty charts, and no ungrounded cosmetic badges.
+- **Cold start (`< 3` purchases):** Uses the item baseline threshold scaled by household size (`adults + 0.5 * children`, guarded to `1` when total is `0`) when `scalesWithHousehold` is enabled, adjusted by pack quantity.
+- **Learned history (`>= 3` purchases):** Computes time-decayed weighted inter-purchase intervals (configurable recency bias) normalized by `quantity / packSize` when units match, derives `windowStart`–`windowEnd` from interval spread, excludes `isOutlier` purchases, and supports seasonal weighting hooks.
+- **Soft deferral signals:** Snoozing an item on `Today` or skipping an overdue item in `Shop` passes a `snoozedUntil` deferral signal with Undo without corrupting purchase history.
+- **Swap-ready contract:** Designed so a future backend Survival Analysis (AFT) or LightGBM endpoint can fulfill the exact same interface without UI changes.
 
-## Evidence on Hand  - `frontend/` — runnable client prototype (`index.html`, `app.js`, `style.css`) with interactive dashboard, purchase logging, item timelines, and one-time checklist.
-- `frontend/demo-data.js` — deterministic starter and busy household samples; the busy sample is the scale reference for layout and critique work.
-- `PRODUCT.md`, `DESIGN.md`, `docs/ux-flows.md`, and `docs/tooling-roadmap.md` — product, visual, interaction, and roadmap contracts.
-- `AGENTS.md` — the short context map future agents should read first.
-- `backend/` — ASP.NET Core API scaffold (`HootApi.csproj`, `Program.cs`, controller stubs).
+## Barcode & Nutrition Extension (`ProductLookupService`)
 
-## Product Principles
+Items carry an optional `productProfile` (`barcode`, `brand`, `packSize`, and `nutrition` with `nutriScore`, `novaGroup`, `allergens`, `ingredientsSummary`, and per-serving nutritional fields). A typed `ProductLookupService` ships with realistic local Open Food Facts-shaped records for offline use and testing, ready to swap in live camera scanning and external API lookup without UI rewrites.
 
-1. **Quiet observation over manual bookkeeping:** Restock rhythms are learned from simple purchase logs; never force users to do tedious inventory counts or daily list maintenance.
-2. **Running estimates, not false promises:** Predictions represent mathematical projections with explicit confidence and uncertainty horizons, not rigid expiration dates.
-3. **Prioritize the next immediate decision:** Surface what needs attention right now (overdue or due in the next 1-3 days) before presenting lower-urgency staples.
-4. **Deliberate isolation of irregular purchases:** Strictly separate learnable household staples from one-off supplies to prevent skewed restock rhythms.
+## Out of Scope for Current Phase
 
-## Accessibility & Inclusion
-
-- Follows WCAG 2.1 AA contrast and accessibility requirements.
-- Dual-coding for all statuses: color is never the sole communicator of urgency (every status pairs distinct text, rail accents, and semantic tokens).
-- High-contrast, touch-friendly interactive targets (46px input fields, 48px touch targets on mobile).
-- Semantic HTML throughout (`<dialog>`, `<main>`, `<nav>`, `<button>`) with clear ARIA labels and full keyboard navigation.
-- Tabular numerals for dense dates, prices, intervals, and quantities.
+- Live ASP.NET Core `backend/` API integration, PostgreSQL persistence, and multi-user authentication (frontend uses a clean local storage adapter; `backend/` remains untouched).
+- Server-hosted ML training pipelines, live camera hardware barcode scanning, live external nutrition scraping, and daily calorie/meal-diary tracking.

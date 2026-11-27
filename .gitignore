@@ -9,13 +9,13 @@ appsettings.Development.json
 node_modules/
 
 # Docs
-docs/hoot_breakdown.aux
-docs/hoot_breakdown.log
-docs/hoot_breakdown.out
-docs/hoot_breakdown.nav
-docs/hoot_breakdown.snm
-docs/hoot_breakdown.toc
-docs/hoot_breakdown.synctex.gz
+docs/archive/*.aux
+docs/archive/*.log
+docs/archive/*.out
+docs/archive/*.nav
+docs/archive/*.snm
+docs/archive/*.toc
+docs/archive/*.synctex.gz
 
 # Local generated artifacts (QA, screenshots, test output)
 .quality/
