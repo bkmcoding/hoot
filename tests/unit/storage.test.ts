@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clientPredictionProvider, parseDate } from "../../frontend/src/domain/prediction";
+import { createInitialState } from "../../frontend/src/domain/seedData";
+import {
+  CURRENT_STATE_VERSION,
+  HOOT_STORAGE_KEY,
+  loadState,
+  resetState,
+  saveState,
+} from "../../frontend/src/state/storage";
+
+describe("createInitialState (seedData)", () => {
+  it("creates ~18 realistic date-relative items spanning all urgency zones, cold-start, one-offs, and nutrition profiles", () => {
+    const ref = parseDate("2026-11-26");
+    const state = createInitialState(ref);
+
+    expect(state.version).toBe(CURRENT_STATE_VERSION);
+    expect(state.items.length).toBeGreaterThanOrEqual(16);
+    expect(state.items.length).toBeLessThanOrEqual(22);
+
+    const zones = new Set(
+      state.items.map((item) =>
+        clientPredictionProvider.predictItem(item, state.household, ref).zone
+      )
+    );
+    expect(zones).toEqual(new Set(["overdue", "dueSoon", "watch", "steady", "paused"]));
+
+    const coldStartItems = state.items.filter(
+      (item) => !item.isOneTime && !item.isPaused && item.purchases.length < 3
+    );
+    expect(coldStartItems.length).toBeGreaterThanOrEqual(2);
+
+    const oneTimeItems = state.items.filter((item) => item.isOneTime);
+    expect(oneTimeItems.length).toBeGreaterThanOrEqual(1);
+
+    const richProfileItems = state.items.filter(
+      (item) =>
+        Boolean(item.productProfile?.barcode) &&
+        Boolean(item.productProfile?.nutrition?.nutriScore) &&
+        Boolean(item.productProfile?.nutrition?.novaGroup)
+    );
+    expect(richProfileItems.length).toBeGreaterThanOrEqual(5);
+
+    // Ensure no legacy demo phrasing leaked into seed names or notes
+    const serialized = JSON.stringify(state).toLowerCase();
+    expect(serialized).not.toContain("still have some");
+    expect(serialized).not.toContain("was hoot right");
+    expect(serialized).not.toContain("busy sample");
+    expect(serialized).not.toContain("starter sample");
+  });
+});
+
+describe("storage", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("saves and loads HootState cleanly from localStorage", () => {
+    const ref = parseDate("2026-11-26");
+    const initial = createInitialState(ref);
+    const modified = {
+      ...initial,
+      household: {
+        ...initial.household,
+        adults: 3,
+        advancedMode: true,
+      },
+    };
+
+    saveState(modified);
+    const loaded = loadState(ref);
+
+    expect(loaded.version).toBe(CURRENT_STATE_VERSION);
+    expect(loaded.household.adults).toBe(3);
+    expect(loaded.household.advancedMode).toBe(true);
+    expect(loaded.items.length).toBe(initial.items.length);
+  });
+
+  it("recovers cleanly to createInitialState() on corrupt JSON", () => {
+    const ref = parseDate("2026-11-26");
+    window.localStorage.setItem(HOOT_STORAGE_KEY, "{not-valid-json");
+
+    const recovered = loadState(ref);
+    const baseline = createInitialState(ref);
+
+    expect(recovered.version).toBe(CURRENT_STATE_VERSION);
+    expect(recovered.items.length).toBe(baseline.items.length);
+    expect(recovered.household).toEqual(baseline.household);
+  });
+
+  it("recovers cleanly when stored version or shape is mismatched", () => {
+    const ref = parseDate("2026-11-26");
+    window.localStorage.setItem(
+      HOOT_STORAGE_KEY,
+      JSON.stringify({ version: 999, items: "corrupted" })
+    );
+
+    const recovered = loadState(ref);
+    expect(recovered.version).toBe(CURRENT_STATE_VERSION);
+    expect(Array.isArray(recovered.items)).toBe(true);
+    expect(recovered.items.length).toBeGreaterThanOrEqual(16);
+
+    window.localStorage.setItem(
+      HOOT_STORAGE_KEY,
+      JSON.stringify({ version: CURRENT_STATE_VERSION, items: [{ broken: true }] })
+    );
+    const recoveredBadItem = loadState(ref);
+    expect(recoveredBadItem.items.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it("resets storage back to fresh initial state via resetState()", () => {
+    const ref = parseDate("2026-11-26");
+    const custom = createInitialState(ref);
+    custom.household.adults = 5;
+    saveState(custom);
+
+    const reset = resetState(ref);
+    expect(reset.household.adults).not.toBe(5);
+    expect(loadState(ref).household.adults).toBe(reset.household.adults);
+  });
+
+  it("handles localStorage quota errors and missing localStorage without crashing", () => {
+    const ref = parseDate("2026-11-26");
+    const state = createInitialState(ref);
+
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError", "QuotaExceededError");
+    });
+    expect(() => saveState(state)).not.toThrow();
+
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Storage disabled", "SecurityError");
+    });
+    expect(() => loadState(ref)).not.toThrow();
+    expect(() => saveState(state)).not.toThrow();
+    expect(() => resetState(ref)).not.toThrow();
+  });
+});
