@@ -311,8 +311,8 @@ export function PantryView() {
                         aria-pressed={inCart}
                         aria-label={
                           inCart
-                            ? `Remove ${item.name} from shop cart`
-                            : `Add ${item.name} to shop cart`
+                            ? `In cart — remove ${item.name} from shop cart`
+                            : `+ Cart — add ${item.name} to shop cart`
                         }
                         onClick={() => toggleCart(item.id)}
                       >

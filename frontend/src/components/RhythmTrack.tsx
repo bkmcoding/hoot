@@ -160,6 +160,7 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
           {recentPurchases.map(({ purchase, dateObj }) => (
             <span
               key={purchase.id}
+              role="img"
               className="hoot-rhythm-dot"
               style={{ left: `${toPct(dateObj.getTime())}%` }}
               title={`Purchased ${formatTrackDate(purchase.date, refYear)} (${purchase.quantity} ${purchase.unit ?? item.unit})`}

@@ -1434,14 +1434,7 @@
   }
 
   .hoot-stream-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "select timing actions";
-    gap: var(--space-4);
     padding: var(--space-3);
-  }
-
-  .hoot-stream-actions {
-    flex-wrap: nowrap;
   }
 
   .hoot-split-layout {
@@ -1477,6 +1470,18 @@
 
   .hoot-split-inspector {
     padding-left: var(--space-5);
+  }
+}
+
+@media (min-width: 1180px) {
+  .hoot-stream-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "select timing actions";
+    gap: var(--space-4);
+  }
+
+  .hoot-stream-actions {
+    flex-wrap: nowrap;
   }
 }
 

@@ -116,7 +116,7 @@ function TodayItemRow({
         <button
           type="button"
           className="hoot-btn-ghost"
-          aria-label={`Snooze ${item.name} 3 days`}
+          aria-label={`+3d — snooze ${item.name} 3 days`}
           onClick={() => onSnooze(item.id)}
         >
           +3d
@@ -127,8 +127,8 @@ function TodayItemRow({
           aria-pressed={inCart}
           aria-label={
             inCart
-              ? `Remove ${item.name} from shop cart`
-              : `Add ${item.name} to shop cart`
+              ? `In cart — remove ${item.name} from shop cart`
+              : `+ Cart — add ${item.name} to shop cart`
           }
           onClick={() => onToggleCart(item.id)}
         >

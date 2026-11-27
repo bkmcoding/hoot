@@ -811,7 +811,7 @@ export function ShopView() {
                       <button
                         type="button"
                         className="hoot-btn-ghost"
-                        aria-label={`Pull ${candidate.item.name} into trip`}
+                        aria-label={`Pull in — pull ${candidate.item.name} into trip`}
                         onClick={() => pullItemIntoTrip(candidate.item.id)}
                       >
                         Pull in

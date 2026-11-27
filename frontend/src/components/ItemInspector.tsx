@@ -536,7 +536,11 @@ export function ItemInspector() {
                             purchase.isOutlier ? " is-active" : ""
                           }`}
                           aria-pressed={Boolean(purchase.isOutlier)}
-                          aria-label={`Toggle outlier for purchase on ${purchase.date}`}
+                          aria-label={
+                            purchase.isOutlier
+                              ? `Outlier — toggle outlier for purchase on ${purchase.date}`
+                              : `Exclude — toggle outlier for purchase on ${purchase.date}`
+                          }
                           onClick={() =>
                             toggleOutlierPurchase(selectedItem.id, purchase.id)
                           }
