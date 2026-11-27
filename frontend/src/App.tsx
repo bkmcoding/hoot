@@ -1,5 +1,7 @@
+import { AddOrScanDialog } from "./components/AddOrScanDialog";
 import { AppShell } from "./components/AppShell";
 import { HootProvider, useHootStore } from "./state/useHootStore";
+import { TodayView } from "./views/TodayView";
 
 const ROUTE_SUMMARIES = {
   today: {
@@ -25,7 +27,17 @@ const ROUTE_SUMMARIES = {
 } as const;
 
 function ActiveRouteContent() {
-  const { activeRoute, items, isAddDialogOpen, closeAddDialog } = useHootStore();
+  const { activeRoute, items } = useHootStore();
+
+  if (activeRoute === "today") {
+    return (
+      <>
+        <TodayView />
+        <AddOrScanDialog />
+      </>
+    );
+  }
+
   const meta = ROUTE_SUMMARIES[activeRoute];
 
   return (
@@ -41,13 +53,7 @@ function ActiveRouteContent() {
       <p className="hoot-view-subtitle">
         <span className="tabular-nums">{items.length}</span> household items loaded.
       </p>
-      {isAddDialogOpen && (
-        <div role="dialog" aria-label="Add or scan item">
-          <button type="button" onClick={closeAddDialog}>
-            Close
-          </button>
-        </div>
-      )}
+      <AddOrScanDialog />
     </section>
   );
 }
