@@ -29,3 +29,7 @@ test-results/
 # Agent attachments and internal specs
 .cloud-attachments/
 docs/superpowers/
+
+# Isolated worktrees and brainstorm state
+.worktrees/
+.superpowers/
