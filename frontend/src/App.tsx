@@ -1,80 +1,58 @@
+import { useEffect } from "react";
 import { AddOrScanDialog } from "./components/AddOrScanDialog";
 import { AppShell } from "./components/AppShell";
-import { HootProvider, useHootStore } from "./state/useHootStore";
+import { HootProvider, useHootStore, type HootRoute } from "./state/useHootStore";
 import { PantryView } from "./views/PantryView";
+import { PlanningView } from "./views/PlanningView";
+import { SettingsView } from "./views/SettingsView";
 import { ShopView } from "./views/ShopView";
 import { TodayView } from "./views/TodayView";
 
-const ROUTE_SUMMARIES = {
-  today: {
-    title: "Today",
-    subtitle: "Urgency-ordered household restock stream.",
-  },
-  shop: {
-    title: "Shop",
-    subtitle: "Aisle-grouped shopping run with staged in-cart tracking.",
-  },
-  pantry: {
-    title: "Pantry",
-    subtitle: "Tracked staples, consumption rhythms, and product profiles.",
-  },
-  planning: {
-    title: "Planning",
-    subtitle: "Multi-week restock forecast and upcoming trip batches.",
-  },
-  settings: {
-    title: "Settings",
-    subtitle: "Household profile, dietary rules, and prediction defaults.",
-  },
-} as const;
+const VALID_HASH_ROUTES = new Set<HootRoute>([
+  "today",
+  "shop",
+  "pantry",
+  "planning",
+  "settings",
+]);
+
+function readHashRoute(): HootRoute | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
+  return VALID_HASH_ROUTES.has(raw as HootRoute) ? (raw as HootRoute) : null;
+}
 
 function ActiveRouteContent() {
-  const { activeRoute, items } = useHootStore();
+  const { activeRoute, setActiveRoute } = useHootStore();
 
-  if (activeRoute === "today") {
-    return (
-      <>
-        <TodayView />
-        <AddOrScanDialog />
-      </>
-    );
-  }
+  useEffect(() => {
+    const initial = readHashRoute();
+    if (initial && initial !== activeRoute) {
+      setActiveRoute(initial);
+    }
 
-  if (activeRoute === "shop") {
-    return (
-      <>
-        <ShopView />
-        <AddOrScanDialog />
-      </>
-    );
-  }
+    const handleHashChange = () => {
+      const next = readHashRoute();
+      if (next) {
+        setActiveRoute(next);
+      }
+    };
 
-  if (activeRoute === "pantry") {
-    return (
-      <>
-        <PantryView />
-        <AddOrScanDialog />
-      </>
-    );
-  }
-
-  const meta = ROUTE_SUMMARIES[activeRoute];
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+    // Sync initial hash once on mount and on subsequent hashchange events
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setActiveRoute]);
 
   return (
-    <section aria-labelledby="view-heading">
-      <div className="hoot-view-header">
-        <div>
-          <h1 id="view-heading" className="hoot-view-title">
-            {meta.title}
-          </h1>
-          <p className="hoot-view-subtitle">{meta.subtitle}</p>
-        </div>
-      </div>
-      <p className="hoot-view-subtitle">
-        <span className="tabular-nums">{items.length}</span> household items loaded.
-      </p>
+    <>
+      {activeRoute === "today" && <TodayView />}
+      {activeRoute === "shop" && <ShopView />}
+      {activeRoute === "pantry" && <PantryView />}
+      {activeRoute === "planning" && <PlanningView />}
+      {activeRoute === "settings" && <SettingsView />}
       <AddOrScanDialog />
-    </section>
+    </>
   );
 }
 
