@@ -133,7 +133,12 @@ function InlineCartEditor({
     setQtyDraft(raw);
     const parsed = Number(raw);
     if (raw.trim() !== "" && Number.isFinite(parsed) && parsed > 0) {
-      onUpdate(itemId, { quantity: parsed });
+      const parsedPrice = Number(priceDraft);
+      const currentPrice =
+        priceDraft.trim() !== "" && Number.isFinite(parsedPrice) && parsedPrice >= 0
+          ? parsedPrice
+          : unitPrice;
+      onUpdate(itemId, { quantity: parsed, price: currentPrice });
     }
   };
 
@@ -141,7 +146,12 @@ function InlineCartEditor({
     setPriceDraft(raw);
     const parsed = Number(raw);
     if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 0) {
-      onUpdate(itemId, { price: parsed });
+      const parsedQty = Number(qtyDraft);
+      const currentQty =
+        qtyDraft.trim() !== "" && Number.isFinite(parsedQty) && parsedQty > 0
+          ? parsedQty
+          : quantity;
+      onUpdate(itemId, { quantity: currentQty, price: parsed });
     }
   };
 

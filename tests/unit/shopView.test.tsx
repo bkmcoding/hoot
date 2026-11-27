@@ -122,6 +122,51 @@ describe("ShopView", () => {
     expect(screen.getByTestId("shop-summary-strip")).toHaveTextContent("$10.50");
   });
 
+  it("preserves standardPackUnits > 1 when editing only unit price on an unstaged item", () => {
+    const initial = createInitialState(REF_DATE);
+    initial.items = initial.items.map((item) =>
+      item.id === "item-whole-milk"
+        ? { ...item, standardPackUnits: 3, lastPrice: 4.0 }
+        : item
+    );
+
+    render(
+      <HootProvider
+        referenceDate={REF_DATE}
+        initialState={initial}
+        initialRoute="shop"
+      >
+        <ShopHarness />
+      </HootProvider>
+    );
+
+    const milkRow = screen.getByTestId("shop-row-item-whole-milk");
+    expect(milkRow).toHaveTextContent("3 gallon");
+    expect(milkRow).toHaveTextContent("$12.00");
+
+    fireEvent.click(
+      within(milkRow).getByRole("button", {
+        name: /edit quantity and price for whole milk/i,
+      })
+    );
+
+    const qtyInput = within(milkRow).getByLabelText(
+      /quantity for whole milk/i
+    ) as HTMLInputElement;
+    const priceInput = within(milkRow).getByLabelText(/unit price for whole milk/i);
+
+    fireEvent.change(priceInput, { target: { value: "5.00" } });
+
+    expect(qtyInput.value).toBe("3");
+    expect(milkRow).toHaveTextContent("3 gallon");
+    expect(milkRow).toHaveTextContent("$15.00");
+
+    fireEvent.click(
+      within(milkRow).getByRole("checkbox", { name: /stage whole milk in cart/i })
+    );
+    expect(screen.getByTestId("shop-summary-strip")).toHaveTextContent("$15.00");
+  });
+
   it("hides skipped items under a collapsed skipped section and restores on unskip", () => {
     const initial = createInitialState(REF_DATE);
 
