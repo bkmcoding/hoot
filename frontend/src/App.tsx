@@ -1,6 +1,7 @@
 import { AddOrScanDialog } from "./components/AddOrScanDialog";
 import { AppShell } from "./components/AppShell";
 import { HootProvider, useHootStore } from "./state/useHootStore";
+import { PantryView } from "./views/PantryView";
 import { ShopView } from "./views/ShopView";
 import { TodayView } from "./views/TodayView";
 
@@ -43,6 +44,15 @@ function ActiveRouteContent() {
     return (
       <>
         <ShopView />
+        <AddOrScanDialog />
+      </>
+    );
+  }
+
+  if (activeRoute === "pantry") {
+    return (
+      <>
+        <PantryView />
         <AddOrScanDialog />
       </>
     );

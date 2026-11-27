@@ -1,64 +1,15 @@
 import { useMemo, useState } from "react";
-import { parseDate } from "../domain/prediction";
+import {
+  AllergenBadge,
+  formatCountdown,
+  formatShortDate,
+  getUrgencyLabel,
+  getUrgencyTagClass,
+  ItemInspector,
+} from "../components/ItemInspector";
 import { getAllergenConflicts } from "../domain/productLookup";
-import type { Item, PredictionResult, UrgencyZone } from "../domain/types";
+import type { Item, PredictionResult } from "../domain/types";
 import { useHootStore } from "../state/useHootStore";
-
-function formatShortDate(iso: string, refYear: number): string {
-  try {
-    const parsed = parseDate(iso);
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      ...(parsed.getFullYear() !== refYear ? { year: "numeric" } : {}),
-    }).format(parsed);
-  } catch {
-    return iso;
-  }
-}
-
-function formatCountdown(item: Item, pred: PredictionResult): string {
-  if (item.isOneTime && item.purchases.length === 0 && !pred.isDeferred) {
-    return "One-time";
-  }
-  if (pred.daysRemaining < 0) {
-    return `${Math.abs(pred.daysRemaining)}d overdue`;
-  }
-  if (pred.daysRemaining === 0) {
-    return "Due today";
-  }
-  return `In ${pred.daysRemaining}d`;
-}
-
-function getUrgencyLabel(zone: UrgencyZone): string {
-  switch (zone) {
-    case "overdue":
-      return "Overdue";
-    case "dueSoon":
-      return "Due Soon";
-    case "watch":
-      return "Watch";
-    case "steady":
-      return "On Track";
-    case "paused":
-      return "Paused";
-  }
-}
-
-function getUrgencyTagClass(zone: UrgencyZone): string {
-  switch (zone) {
-    case "overdue":
-      return "hoot-tag hoot-tag--overdue";
-    case "dueSoon":
-      return "hoot-tag hoot-tag--soon";
-    case "watch":
-      return "hoot-tag hoot-tag--watch";
-    case "steady":
-      return "hoot-tag hoot-tag--steady";
-    case "paused":
-      return "hoot-tag hoot-tag--neutral";
-  }
-}
 
 interface StreamEntry {
   item: Item;
@@ -140,30 +91,7 @@ function TodayItemRow({
           {item.isOneTime && <span className="hoot-tag hoot-tag--neutral">One-time</span>}
         </div>
         <div className="hoot-stream-meta">{metaParts.join(" · ")}</div>
-        {conflicts.length > 0 && (
-          <div className="hoot-allergen-flag" role="note">
-            <svg
-              className="hoot-allergen-icon"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M8 2.25L14.25 13.25H1.75L8 2.25Z"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M8 6.25V9.25M8 11.25V11.35"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span>Allergen: {conflicts.join(", ")}</span>
-          </div>
-        )}
+        <AllergenBadge conflicts={conflicts} />
       </button>
 
       <div
@@ -285,8 +213,18 @@ export function TodayView() {
   const dueTotal = overdue.length + dueSoon.length;
   const showOnTrackList = isSearching || onTrackExpanded;
 
+  const hasSelection = useMemo(
+    () => Boolean(selectedItemId && items.some((item) => item.id === selectedItemId)),
+    [items, selectedItemId]
+  );
+
   return (
-    <section className="hoot-today" aria-labelledby="view-heading">
+    <section
+      className={`hoot-split-layout${hasSelection ? " has-selection" : ""}`}
+      aria-labelledby="view-heading"
+    >
+      <div className="hoot-split-main">
+        <div className="hoot-today">
       <header className="hoot-view-header">
         <div>
           <h1 id="view-heading" className="hoot-view-title">
@@ -502,6 +440,12 @@ export function TodayView() {
             </button>
           </div>
         )}
+        </div>
+      </div>
+
+      <aside className="hoot-split-inspector" aria-label="Item inspector">
+        <ItemInspector />
+      </aside>
     </section>
   );
 }
