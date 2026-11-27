@@ -58,6 +58,7 @@ export interface Item {
   customCycleDays?: number | null;
   scalesWithHousehold: boolean;
   isOneTime?: boolean;
+  completed?: boolean;
   isPaused?: boolean;
   snoozedUntil?: string | null;
   purchases: Purchase[];
