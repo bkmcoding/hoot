@@ -5,6 +5,8 @@ import { AppShell } from "../../frontend/src/components/AppShell";
 import { parseDate } from "../../frontend/src/domain/prediction";
 import { createInitialState } from "../../frontend/src/domain/seedData";
 import { HootProvider, useHootStore } from "../../frontend/src/state/useHootStore";
+import { PantryView } from "../../frontend/src/views/PantryView";
+import { ShopView } from "../../frontend/src/views/ShopView";
 import { TodayView } from "../../frontend/src/views/TodayView";
 
 const REF_DATE = parseDate("2026-11-26");
@@ -30,6 +32,22 @@ function TodayAndDialogHarness() {
       </button>
       <AppShell>
         <TodayView />
+        <AddOrScanDialog />
+      </AppShell>
+    </div>
+  );
+}
+
+function RouteAwareDialogHarness() {
+  const { activeRoute, selectedItemId } = useHootStore();
+  return (
+    <div>
+      <div data-testid="harness-route">{activeRoute}</div>
+      <div data-testid="harness-selected-id">{selectedItemId ?? ""}</div>
+      <AppShell>
+        {activeRoute === "today" && <TodayView />}
+        {activeRoute === "shop" && <ShopView />}
+        {activeRoute === "pantry" && <PantryView />}
         <AddOrScanDialog />
       </AppShell>
     </div>
@@ -274,5 +292,93 @@ describe("AddOrScanDialog", () => {
       "item-whole-milk"
     );
     expect(screen.getByTestId("harness-milk-staged").textContent).toBe("true");
+  });
+
+  it("navigates from Shop to Pantry and opens the item inspector on Open item and post-create", () => {
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider
+        referenceDate={REF_DATE}
+        initialState={initial}
+        initialRoute="shop"
+      >
+        <RouteAwareDialogHarness />
+      </HootProvider>
+    );
+
+    expect(screen.getByTestId("harness-route").textContent).toBe("shop");
+
+    const addButtons = screen.getAllByRole("button", { name: /\+ add \/ scan/i });
+    fireEvent.click(addButtons[0]);
+
+    const dialog = screen.getByRole("dialog", { name: /add or scan/i });
+    fireEvent.change(within(dialog).getByLabelText(/barcode/i), {
+      target: { value: "0041190468126" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /open item/i }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("harness-route").textContent).toBe("pantry");
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe(
+      "item-whole-milk"
+    );
+    const inspector = screen.getByTestId("item-inspector");
+    expect(inspector).toHaveTextContent("Whole Milk");
+
+    // Also verify post-create from Shop navigates to Pantry and opens the new item inspector
+    fireEvent.click(screen.getAllByRole("button", { name: /^shop$/i })[0]);
+    expect(screen.getByTestId("harness-route").textContent).toBe("shop");
+
+    fireEvent.click(screen.getAllByRole("button", { name: /\+ add \/ scan/i })[0]);
+    const createDialog = screen.getByRole("dialog", { name: /add or scan/i });
+    fireEvent.change(within(createDialog).getByLabelText(/^item name/i), {
+      target: { value: "Sparkling Water" },
+    });
+    fireEvent.click(within(createDialog).getByRole("button", { name: /^add item$/i }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("harness-route").textContent).toBe("pantry");
+    expect(screen.getByTestId("item-inspector")).toHaveTextContent("Sparkling Water");
+  });
+
+  it("traps Tab and Shift+Tab focus inside AddOrScanDialog and restores focus to the trigger on close", () => {
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <TodayAndDialogHarness />
+      </HootProvider>
+    );
+
+    const trigger = screen.getByRole("button", { name: "open-intake" });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: /add or scan/i });
+    const closeBtn = within(dialog).getByRole("button", {
+      name: /close add or scan dialog/i,
+    });
+    const addItemBtn = within(dialog).getByRole("button", { name: /^add item$/i });
+
+    // Tab from the last focusable control wraps back to the first control (Close)
+    addItemBtn.focus();
+    expect(document.activeElement).toBe(addItemBtn);
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from the first focusable control wraps to the last control (Add item)
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(addItemBtn);
+
+    // Tab when focus escapes outside the dialog returns focus inside the dialog
+    trigger.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Closing the dialog restores focus to the original trigger button
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

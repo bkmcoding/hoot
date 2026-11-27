@@ -20,6 +20,35 @@ const FALLBACK_CATEGORIES = [
   "Personal Care",
 ];
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+function isVisibleWithin(element: HTMLElement, root: HTMLElement): boolean {
+  let current: HTMLElement | null = element;
+  while (current) {
+    if (current.hidden) return false;
+    const style = window.getComputedStyle(current);
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false;
+    }
+    if (current === root) break;
+    current = current.parentElement;
+  }
+  return true;
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => element.tabIndex >= 0 && isVisibleWithin(element, container)
+  );
+}
+
 interface CatalogMatchState {
   profile: ProductProfile;
   suggestion: CatalogSuggestion;
@@ -36,11 +65,15 @@ export function AddOrScanDialog() {
     logPurchase,
     upsertItem,
     setSelectedItemId,
+    activeRoute,
     setActiveRoute,
     toggleCart,
     pullItemIntoTrip,
   } = useHootStore();
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
   const sampleBarcodes = useMemo(() => listSampleBarcodes(), []);
   const categoryOptions = useMemo(() => {
@@ -89,6 +122,21 @@ export function AddOrScanDialog() {
       setCatalogMatch(null);
     }
   };
+
+  useEffect(() => {
+    if (isAddDialogOpen && !wasOpenRef.current) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      wasOpenRef.current = true;
+    } else if (!isAddDialogOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const previous = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previous && previous.isConnected) {
+        previous.focus();
+      }
+    }
+  }, [isAddDialogOpen]);
 
   useEffect(() => {
     if (!isAddDialogOpen) return;
@@ -145,7 +193,32 @@ export function AddOrScanDialog() {
     if (!isAddDialogOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         closeAddDialog();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        const container = dialogRef.current;
+        if (!container) return;
+        const focusable = getFocusableElements(container);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (!active || !container.contains(active) || active === first) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || !container.contains(active) || active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -237,8 +310,19 @@ export function AddOrScanDialog() {
     });
 
     setSelectedItemId(created.id);
-    if (addDialogPrefill?.targetRoute) {
-      setActiveRoute(addDialogPrefill.targetRoute);
+    const targetRoute = addDialogPrefill?.targetRoute;
+    if (targetRoute === "today" || targetRoute === "pantry") {
+      setActiveRoute(targetRoute);
+    } else if (activeRoute !== "today" && activeRoute !== "pantry") {
+      setActiveRoute("pantry");
+    }
+    closeAddDialog();
+  };
+
+  const handleOpenExisting = (itemId: string) => {
+    setSelectedItemId(itemId);
+    if (activeRoute !== "today" && activeRoute !== "pantry") {
+      setActiveRoute("pantry");
     }
     closeAddDialog();
   };
@@ -253,6 +337,7 @@ export function AddOrScanDialog() {
       }}
     >
       <div
+        ref={dialogRef}
         className="hoot-dialog"
         role="dialog"
         aria-modal="true"
@@ -364,10 +449,7 @@ export function AddOrScanDialog() {
                 <button
                   type="button"
                   className="hoot-btn-outline"
-                  onClick={() => {
-                    setSelectedItemId(matchedItem.id);
-                    closeAddDialog();
-                  }}
+                  onClick={() => handleOpenExisting(matchedItem.id)}
                 >
                   Open item
                 </button>

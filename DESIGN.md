@@ -4,7 +4,7 @@ Hoot uses the **Warm Ledger** palette paired with the **Sage Accent Ladder** aes
 
 ## Brand Assets
 
-- **Mark & Icons:** Preserve the existing Hoot quill icon (`frontend/icons/icon.svg`, `frontend/favicon.svg`, and PNG/maskable PWA icons under `frontend/icons/`).
+- **Mark & Icons:** Preserve the existing Hoot quill icon (`frontend/public/icons/icon.svg`, `frontend/public/favicon.svg`, and PNG/maskable PWA icons under `frontend/public/icons/`).
 - **Wordmark:** `hoot.` in crisp ink (`#232019`) with the `#d49b4c` amber period dot. Never introduce an illustrative owl mascot.
 
 ## Color Tokens (Warm Ledger + Sage Accent Ladder)
@@ -26,7 +26,8 @@ Define all color tokens in `:root` in `frontend/src/styles/tokens.css`. Never us
 | Soft Ink | `#5f5749` | Body metadata, secondary labels (`>= 4.5:1` on paper) |
 | Faint Ink | `#6a6152` | Muted captions, timestamps (`>= 4.5:1` on paper) |
 | Night Ink | `#1a2b33` | High-contrast emphasis / dark receipt headers |
-| Amber Dot | `#d49b4c` | Wordmark period accent & focus highlight |
+| Amber Dot | `#d49b4c` | Wordmark period accent |
+| Focus Ring | `#7c4a22` | `--focus` WCAG `:focus-visible` outlines (`>= 3:1` against canvas & paper) |
 
 ### Sage Accent Ladder
 

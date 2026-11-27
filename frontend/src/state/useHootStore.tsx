@@ -93,6 +93,7 @@ export interface HootStoreValue {
   closeAddDialog: () => void;
   toast: ToastState | null;
   dismissToast: () => void;
+  undoRevision: number;
   undoLast: () => boolean;
   logPurchase: (itemId: string, options?: LogPurchaseOptions) => void;
   snoozeItem: (itemId: string, daysOrUntil?: number | string) => void;
@@ -164,6 +165,7 @@ export function HootProvider({
   const [addDialogPrefill, setAddDialogPrefill] = useState<AddDialogPrefill | null>(null);
 
   const undoStackRef = useRef<UndoEntry[]>([]);
+  const [undoRevision, setUndoRevision] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -206,6 +208,7 @@ export function HootProvider({
     stateRef.current = last.previousState;
     setState(last.previousState);
     saveState(last.previousState);
+    setUndoRevision((prev) => prev + 1);
     setToast(null);
     return true;
   }, []);
@@ -669,6 +672,7 @@ export function HootProvider({
       closeAddDialog,
       toast,
       dismissToast,
+      undoRevision,
       undoLast,
       logPurchase,
       snoozeItem,
@@ -700,6 +704,7 @@ export function HootProvider({
       closeAddDialog,
       toast,
       dismissToast,
+      undoRevision,
       undoLast,
       logPurchase,
       snoozeItem,

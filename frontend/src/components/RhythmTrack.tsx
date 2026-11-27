@@ -1,4 +1,4 @@
-import { parseDate, startOfDay } from "../domain/prediction";
+import { parseDate, startOfDay, toISODate } from "../domain/prediction";
 import type { Item, PredictionResult, UrgencyZone } from "../domain/types";
 
 export interface RhythmTrackProps {
@@ -152,7 +152,7 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
           <div
             className="hoot-rhythm-today"
             style={{ left: `${todayPct}%` }}
-            title={`Today: ${formatTrackDate(today.toISOString().slice(0, 10), refYear)}`}
+            title={`Today: ${formatTrackDate(toISODate(today), refYear)}`}
           >
             <span className="hoot-rhythm-today-label">Today</span>
           </div>

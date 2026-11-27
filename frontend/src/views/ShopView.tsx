@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseDate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import {
@@ -26,6 +26,7 @@ interface TripReceipt {
   store?: string;
   batchName?: string;
   lines: ReceiptLine[];
+  undoRevisionAtCommit: number;
 }
 
 function formatCurrency(value: number): string {
@@ -319,6 +320,7 @@ export function ShopView() {
     inCartSession,
     tripBatches,
     referenceDate,
+    undoRevision,
     toggleCart,
     updateCartEntry,
     skipItemForTrip,
@@ -334,6 +336,15 @@ export function ShopView() {
   const [pullInExpanded, setPullInExpanded] = useState(false);
   const [pullInQuery, setPullInQuery] = useState("");
   const [receipt, setReceipt] = useState<TripReceipt | null>(null);
+
+  useEffect(() => {
+    if (receipt && undoRevision !== receipt.undoRevisionAtCommit) {
+      setReceipt(null);
+    }
+  }, [receipt, undoRevision]);
+
+  const activeReceipt =
+    receipt && receipt.undoRevisionAtCommit === undoRevision ? receipt : null;
 
   const refYear = referenceDate.getFullYear();
 
@@ -464,6 +475,7 @@ export function ShopView() {
       store: tripStore,
       batchName: activeBatch?.name,
       lines: stagedLines,
+      undoRevisionAtCommit: undoRevision,
     });
   };
 
@@ -472,7 +484,7 @@ export function ShopView() {
     discardTrip();
   };
 
-  if (receipt) {
+  if (activeReceipt) {
     return (
       <section
         className="hoot-shop"
@@ -487,10 +499,11 @@ export function ShopView() {
             <p className="hoot-view-subtitle">
               Logged{" "}
               <span className="tabular-nums">
-                {receipt.committedCount} item{receipt.committedCount === 1 ? "" : "s"}
+                {activeReceipt.committedCount} item
+                {activeReceipt.committedCount === 1 ? "" : "s"}
               </span>{" "}
-              on {receipt.dateLabel}
-              {receipt.store ? ` · ${receipt.store}` : ""}
+              on {activeReceipt.dateLabel}
+              {activeReceipt.store ? ` · ${activeReceipt.store}` : ""}
             </p>
           </div>
 
@@ -518,15 +531,17 @@ export function ShopView() {
         <div className="hoot-metrics-strip tabular-nums">
           <div className="hoot-metric-cell">
             <span className="hoot-metric-label">Items logged</span>
-            <span className="hoot-metric-value">{receipt.committedCount}</span>
+            <span className="hoot-metric-value">{activeReceipt.committedCount}</span>
           </div>
           <div className="hoot-metric-cell">
             <span className="hoot-metric-label">Total spend</span>
-            <span className="hoot-metric-value">{formatCurrency(receipt.totalSpend)}</span>
+            <span className="hoot-metric-value">
+              {formatCurrency(activeReceipt.totalSpend)}
+            </span>
           </div>
           <div className="hoot-metric-cell">
             <span className="hoot-metric-label">Trip date</span>
-            <span className="hoot-metric-value">{receipt.dateLabel}</span>
+            <span className="hoot-metric-value">{activeReceipt.dateLabel}</span>
           </div>
         </div>
 
@@ -536,11 +551,11 @@ export function ShopView() {
               Receipt summary
             </h2>
             <span className="hoot-group-count tabular-nums">
-              {formatCurrency(receipt.totalSpend)}
+              {formatCurrency(activeReceipt.totalSpend)}
             </span>
           </div>
           <ul className="hoot-receipt-list">
-            {receipt.lines.map((line) => (
+            {activeReceipt.lines.map((line) => (
               <li key={line.id} className="hoot-receipt-row">
                 <span className="hoot-receipt-name">{line.name}</span>
                 <span className="hoot-receipt-qty tabular-nums">

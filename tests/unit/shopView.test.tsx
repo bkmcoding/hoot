@@ -332,4 +332,50 @@ describe("ShopView", () => {
       })
     ).not.toBeChecked();
   });
+
+  it("clears the Trip complete receipt and restores the staged run when Undo is clicked on the post-trip toast", () => {
+    const initial = createInitialState(REF_DATE);
+
+    render(
+      <HootProvider
+        referenceDate={REF_DATE}
+        initialState={initial}
+        initialRoute="shop"
+      >
+        <ShopHarness />
+      </HootProvider>
+    );
+
+    const initialMilkPurchases = Number(
+      screen.getByTestId("harness-milk-purchases").textContent
+    );
+
+    const milkRow = screen.getByTestId("shop-row-item-whole-milk");
+    fireEvent.click(
+      within(milkRow).getByRole("checkbox", { name: /stage whole milk in cart/i })
+    );
+    expect(screen.getByTestId("harness-staged-count").textContent).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: /finish trip \(1\)/i }));
+
+    expect(screen.getByTestId("shop-trip-receipt")).toBeInTheDocument();
+    expect(Number(screen.getByTestId("harness-milk-purchases").textContent)).toBe(
+      initialMilkPurchases + 1
+    );
+    expect(screen.getByTestId("harness-staged-count").textContent).toBe("0");
+
+    fireEvent.click(screen.getByRole("button", { name: /^undo$/i }));
+
+    expect(screen.queryByTestId("shop-trip-receipt")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Shop" })).toBeInTheDocument();
+    expect(Number(screen.getByTestId("harness-milk-purchases").textContent)).toBe(
+      initialMilkPurchases
+    );
+    expect(screen.getByTestId("harness-staged-count").textContent).toBe("1");
+    expect(
+      within(screen.getByTestId("shop-row-item-whole-milk")).getByRole("checkbox", {
+        name: /stage whole milk in cart/i,
+      })
+    ).toBeChecked();
+  });
 });
