@@ -151,6 +151,12 @@ describe("ItemInspector & RhythmTrack", () => {
     fireEvent.click(within(purchaseRow).getByRole("button", { name: /^save$/i }));
 
     expect(purchaseRow).toHaveTextContent("$6.25");
+    expect(within(inspector).getByTestId("inspector-metrics-strip")).toHaveTextContent(
+      "$6.25"
+    );
+    expect(screen.getByTestId("pantry-row-item-sourdough-loaf")).toHaveTextContent(
+      "$6.25"
+    );
 
     // Advanced Mode controls: scalesWithHousehold, customCycleDays, pause
     const scalesCheckbox = within(inspector).getByLabelText(

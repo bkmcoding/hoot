@@ -150,16 +150,25 @@ function formatModelBasis(pred: PredictionResult, item: Item): string {
   }
 }
 
-function resolveTypicalPrice(item: Item): number | undefined {
+export function resolveTypicalPrice(item: Item): number | undefined {
+  const priced = [...item.purchases]
+    .filter(
+      (p) =>
+        !p.isOutlier &&
+        p.price !== undefined &&
+        Number.isFinite(p.price) &&
+        p.price > 0 &&
+        p.quantity > 0
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (priced.length > 0) {
+    const latest = priced[priced.length - 1];
+    return Math.round(((latest.price as number) / latest.quantity) * 100) / 100;
+  }
   if (item.lastPrice !== undefined && Number.isFinite(item.lastPrice)) {
     return item.lastPrice;
   }
-  const priced = item.purchases.filter(
-    (p) => p.price !== undefined && Number.isFinite(p.price) && p.quantity > 0
-  );
-  if (priced.length === 0) return undefined;
-  const last = priced[priced.length - 1];
-  return Math.round(((last.price as number) / last.quantity) * 100) / 100;
+  return undefined;
 }
 
 interface PurchaseRowEditorProps {

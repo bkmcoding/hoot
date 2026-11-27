@@ -7,6 +7,7 @@ import {
   getUrgencyLabel,
   getUrgencyTagClass,
   ItemInspector,
+  resolveTypicalPrice,
 } from "../components/ItemInspector";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type { Item, PredictionResult } from "../domain/types";
@@ -236,6 +237,7 @@ export function PantryView() {
               {filteredEntries.map(({ item, pred, conflicts }) => {
                 const isSelected = selectedItemId === item.id;
                 const inCart = Boolean(inCartSession.entries[item.id]?.checked);
+                const typicalPrice = resolveTypicalPrice(item);
 
                 const metaParts = [
                   item.productProfile?.brand,
@@ -286,8 +288,8 @@ export function PantryView() {
                         {formatCountdown(item, pred)}
                       </span>
                       <span className="hoot-stream-date">
-                        {item.lastPrice !== undefined
-                          ? formatCurrency(item.lastPrice)
+                        {typicalPrice !== undefined
+                          ? formatCurrency(typicalPrice)
                           : item.isPaused || item.isOneTime
                             ? "—"
                             : formatShortDate(pred.predictedDate, refYear)}
