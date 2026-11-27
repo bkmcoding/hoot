@@ -59,4 +59,8 @@
   --space-6: 24px;
   --space-8: 32px;
   --touch-target: 44px;
+  --rail-width: 224px;
+  --mobile-header-height: 56px;
+  --mobile-tab-height: 62px;
+  --work-max-width: 1200px;
 }

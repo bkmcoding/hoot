@@ -1,0 +1,333 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AppShell } from "../../frontend/src/components/AppShell";
+import { BrandMark } from "../../frontend/src/components/BrandMark";
+import { parseDate } from "../../frontend/src/domain/prediction";
+import { createInitialState } from "../../frontend/src/domain/seedData";
+import { HOOT_STORAGE_KEY, loadState } from "../../frontend/src/state/storage";
+import { HootProvider, useHootStore } from "../../frontend/src/state/useHootStore";
+
+const REF_DATE = parseDate("2026-11-26");
+
+function StoreHarness() {
+  const store = useHootStore();
+  const milk = store.items.find((item) => item.id === "item-whole-milk");
+  const milkPrediction = store.predictionsById["item-whole-milk"];
+  const stagedCount = Object.values(store.inCartSession.entries).filter(
+    (entry) => entry.checked
+  ).length;
+
+  return (
+    <div>
+      <div data-testid="route">{store.activeRoute}</div>
+      <div data-testid="selected-item">{store.selectedItemId ?? ""}</div>
+      <div data-testid="add-dialog-open">{String(store.isAddDialogOpen)}</div>
+      <div data-testid="item-count">{store.items.length}</div>
+      <div data-testid="milk-purchases">{milk?.purchases.length ?? 0}</div>
+      <div data-testid="milk-snoozed">{milk?.snoozedUntil ?? ""}</div>
+      <div data-testid="milk-zone">{milkPrediction?.zone ?? ""}</div>
+      <div data-testid="milk-days">{milkPrediction?.daysRemaining ?? ""}</div>
+      <div data-testid="staged-count">{stagedCount}</div>
+      <div data-testid="active-batch">{store.inCartSession.activeTripBatchId ?? ""}</div>
+      <div data-testid="batch-count">{store.tripBatches.length}</div>
+      <div data-testid="household-adults">{store.household.adults}</div>
+      <div data-testid="advanced-mode">{String(store.household.advancedMode)}</div>
+      <div data-testid="toast-message">{store.toast?.message ?? ""}</div>
+      <div data-testid="toast-can-undo">{String(store.toast?.canUndo ?? false)}</div>
+
+      <button
+        type="button"
+        onClick={() => store.logPurchase("item-whole-milk", { quantity: 1, unitPrice: 4.89 })}
+      >
+        log-milk
+      </button>
+      <button type="button" onClick={() => store.snoozeItem("item-whole-milk", 3)}>
+        snooze-milk
+      </button>
+      <button type="button" onClick={() => store.undoLast()}>
+        undo
+      </button>
+      <button type="button" onClick={() => store.dismissToast()}>
+        dismiss-toast
+      </button>
+      <button type="button" onClick={() => store.toggleCart("item-whole-milk")}>
+        toggle-milk-cart
+      </button>
+      <button
+        type="button"
+        onClick={() => store.updateCartEntry("item-whole-milk", { quantity: 2, price: 4.5 })}
+      >
+        update-milk-cart
+      </button>
+      <button type="button" onClick={() => store.commitTrip({ store: "Corner Market" })}>
+        commit-trip
+      </button>
+      <button type="button" onClick={() => store.discardTrip()}>
+        discard-trip
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          const batch = store.saveTripBatch({
+            name: "Weekend run",
+            targetDate: "2026-11-28",
+            store: "Corner Market",
+            itemIds: ["item-whole-milk"],
+          });
+          store.setActiveBatch(batch.id);
+        }}
+      >
+        create-batch
+      </button>
+      <button
+        type="button"
+        onClick={() => store.updateSettings({ adults: 4, advancedMode: true })}
+      >
+        update-settings
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          store.upsertItem({
+            name: "Sparkling Water",
+            category: "Beverages",
+            aisle: "Beverages",
+            unit: "12-pack",
+            standardPackUnits: 1,
+            baselineDays: 10,
+            scalesWithHousehold: true,
+          })
+        }
+      >
+        add-item
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          const firstPurchase = milk?.purchases[0];
+          if (firstPurchase) {
+            store.toggleOutlierPurchase("item-whole-milk", firstPurchase.id);
+          }
+        }}
+      >
+        toggle-outlier
+      </button>
+      <button type="button" onClick={() => store.resetDemo()}>
+        reset-demo
+      </button>
+    </div>
+  );
+}
+
+describe("useHootStore & HootProvider", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("throws when useHootStore is called outside HootProvider", () => {
+    function Orphan() {
+      useHootStore();
+      return null;
+    }
+
+    expect(() => render(<Orphan />)).toThrow(/HootProvider/i);
+  });
+
+  it("logs a purchase, updates predictions, persists to localStorage, and supports undo", () => {
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <StoreHarness />
+      </HootProvider>
+    );
+
+    const initialPurchases = Number(screen.getByTestId("milk-purchases").textContent);
+    expect(screen.getByTestId("milk-zone").textContent).toBe("overdue");
+
+    fireEvent.click(screen.getByRole("button", { name: "log-milk" }));
+
+    expect(Number(screen.getByTestId("milk-purchases").textContent)).toBe(initialPurchases + 1);
+    expect(screen.getByTestId("milk-zone").textContent).toBe("steady");
+    expect(screen.getByTestId("toast-message").textContent).toContain("Whole Milk");
+    expect(screen.getByTestId("toast-can-undo").textContent).toBe("true");
+
+    const persisted = loadState(REF_DATE);
+    const persistedMilk = persisted.items.find((item) => item.id === "item-whole-milk");
+    expect(persistedMilk?.purchases.length).toBe(initialPurchases + 1);
+
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+    expect(Number(screen.getByTestId("milk-purchases").textContent)).toBe(initialPurchases);
+    expect(screen.getByTestId("milk-zone").textContent).toBe("overdue");
+    expect(screen.getByTestId("toast-message").textContent).toBe("");
+  });
+
+  it("snoozes an item with deferral prediction update and restores cleanly on undo", () => {
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <StoreHarness />
+      </HootProvider>
+    );
+
+    expect(screen.getByTestId("milk-zone").textContent).toBe("overdue");
+    expect(screen.getByTestId("milk-snoozed").textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "snooze-milk" }));
+
+    expect(screen.getByTestId("milk-snoozed").textContent).toBe("2026-11-29");
+    expect(Number(screen.getByTestId("milk-days").textContent)).toBe(3);
+    expect(screen.getByTestId("milk-zone").textContent).toBe("watch");
+    expect(screen.getByTestId("toast-message").textContent).toContain("Snoozed");
+
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+
+    expect(screen.getByTestId("milk-snoozed").textContent).toBe("");
+    expect(screen.getByTestId("milk-zone").textContent).toBe("overdue");
+    expect(screen.getByTestId("toast-message").textContent).toBe("");
+  });
+
+  it("stages cart entries, commits trip as purchases, clears session, and supports undo", () => {
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <StoreHarness />
+      </HootProvider>
+    );
+
+    const initialPurchases = Number(screen.getByTestId("milk-purchases").textContent);
+
+    fireEvent.click(screen.getByRole("button", { name: "create-batch" }));
+    expect(screen.getByTestId("batch-count").textContent).toBe("1");
+    expect(screen.getByTestId("active-batch").textContent).not.toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "toggle-milk-cart" }));
+    fireEvent.click(screen.getByRole("button", { name: "update-milk-cart" }));
+    expect(screen.getByTestId("staged-count").textContent).toBe("1");
+    expect(Number(screen.getByTestId("milk-purchases").textContent)).toBe(initialPurchases);
+
+    fireEvent.click(screen.getByRole("button", { name: "commit-trip" }));
+
+    expect(Number(screen.getByTestId("milk-purchases").textContent)).toBe(initialPurchases + 1);
+    expect(screen.getByTestId("staged-count").textContent).toBe("0");
+    expect(screen.getByTestId("active-batch").textContent).toBe("");
+    expect(screen.getByTestId("toast-message").textContent).toContain("1");
+
+    const storedAfterCommit = JSON.parse(
+      window.localStorage.getItem(HOOT_STORAGE_KEY) || "{}"
+    );
+    expect(storedAfterCommit.tripBatches[0].completedAt).toBe("2026-11-26");
+
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+    expect(Number(screen.getByTestId("milk-purchases").textContent)).toBe(initialPurchases);
+    expect(screen.getByTestId("staged-count").textContent).toBe("1");
+  });
+
+  it("supports settings updates, item upsert, outlier toggle, and resetDemo", () => {
+    const initial = createInitialState(REF_DATE);
+
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <StoreHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "update-settings" }));
+    expect(screen.getByTestId("household-adults").textContent).toBe("4");
+    expect(screen.getByTestId("advanced-mode").textContent).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "add-item" }));
+    expect(Number(screen.getByTestId("item-count").textContent)).toBe(
+      initial.items.length + 1
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "toggle-outlier" }));
+    const milkAfterOutlier = loadState(REF_DATE).items.find(
+      (item) => item.id === "item-whole-milk"
+    );
+    expect(milkAfterOutlier?.purchases[0].isOutlier).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "reset-demo" }));
+    expect(Number(screen.getByTestId("item-count").textContent)).toBe(initial.items.length);
+    expect(screen.getByTestId("household-adults").textContent).toBe(
+      String(initial.household.adults)
+    );
+    expect(screen.getByTestId("advanced-mode").textContent).toBe("false");
+  });
+
+  it("dismisses toast cleanly without reverting state", () => {
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <StoreHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "snooze-milk" }));
+    expect(screen.getByTestId("toast-message").textContent).toContain("Snoozed");
+
+    fireEvent.click(screen.getByRole("button", { name: "dismiss-toast" }));
+    expect(screen.getByTestId("toast-message").textContent).toBe("");
+    expect(screen.getByTestId("milk-snoozed").textContent).toBe("2026-11-29");
+  });
+});
+
+describe("BrandMark & AppShell", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("renders BrandMark with exact quill SVG and hoot. wordmark", () => {
+    const { container } = render(<BrandMark />);
+    const paths = container.querySelectorAll("svg path");
+    expect(paths.length).toBe(2);
+    const circle = container.querySelector("svg circle");
+    expect(circle).not.toBeNull();
+    expect(circle?.getAttribute("fill")).toBe("var(--amber-dot)");
+  });
+
+  it("renders desktop rail and mobile tab navigation, handles route changes, + Add / Scan, and toast undo", () => {
+    function ShellTestChild() {
+      const { activeRoute, isAddDialogOpen, snoozeItem } = useHootStore();
+      return (
+        <div>
+          <span data-testid="active-route-view">{activeRoute}</span>
+          <span data-testid="dialog-state">{isAddDialogOpen ? "open" : "closed"}</span>
+          <button type="button" onClick={() => snoozeItem("item-whole-milk", 3)}>
+            trigger-snooze
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <AppShell>
+          <ShellTestChild />
+        </AppShell>
+      </HootProvider>
+    );
+
+    const planningButtons = screen.getAllByRole("button", { name: /planning/i });
+    expect(planningButtons.length).toBeGreaterThanOrEqual(1);
+
+    act(() => {
+      fireEvent.click(planningButtons[0]);
+    });
+    expect(screen.getByTestId("active-route-view").textContent).toBe("planning");
+
+    const addButtons = screen.getAllByRole("button", { name: /add \/ scan/i });
+    expect(addButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(addButtons[0]);
+    expect(screen.getByTestId("dialog-state").textContent).toBe("open");
+
+    fireEvent.click(screen.getByRole("button", { name: "trigger-snooze" }));
+    const undoBtn = screen.getByRole("button", { name: /^undo$/i });
+    expect(undoBtn).toBeInTheDocument();
+    fireEvent.click(undoBtn);
+    expect(screen.queryByRole("button", { name: /^undo$/i })).toBeNull();
+  });
+});

@@ -1,15 +1,64 @@
+import { AppShell } from "./components/AppShell";
+import { HootProvider, useHootStore } from "./state/useHootStore";
+
+const ROUTE_SUMMARIES = {
+  today: {
+    title: "Today",
+    subtitle: "Urgency-ordered household restock stream.",
+  },
+  shop: {
+    title: "Shop",
+    subtitle: "Aisle-grouped shopping run with staged in-cart tracking.",
+  },
+  pantry: {
+    title: "Pantry",
+    subtitle: "Tracked staples, consumption rhythms, and product profiles.",
+  },
+  planning: {
+    title: "Planning",
+    subtitle: "Multi-week restock forecast and upcoming trip batches.",
+  },
+  settings: {
+    title: "Settings",
+    subtitle: "Household profile, dietary rules, and prediction defaults.",
+  },
+} as const;
+
+function ActiveRouteContent() {
+  const { activeRoute, items, isAddDialogOpen, closeAddDialog } = useHootStore();
+  const meta = ROUTE_SUMMARIES[activeRoute];
+
+  return (
+    <section aria-labelledby="view-heading">
+      <div className="hoot-view-header">
+        <div>
+          <h1 id="view-heading" className="hoot-view-title">
+            {meta.title}
+          </h1>
+          <p className="hoot-view-subtitle">{meta.subtitle}</p>
+        </div>
+      </div>
+      <p className="hoot-view-subtitle">
+        <span className="tabular-nums">{items.length}</span> household items loaded.
+      </p>
+      {isAddDialogOpen && (
+        <div role="dialog" aria-label="Add or scan item">
+          <button type="button" onClick={closeAddDialog}>
+            Close
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function App() {
   return (
-    <main className="hoot-scaffold">
-      <div className="hoot-scaffold-card">
-        <h1 className="hoot-wordmark">
-          hoot<span className="hoot-wordmark-dot">.</span>
-        </h1>
-        <p className="hoot-scaffold-copy">
-          Household staples and restock rhythm tracker.
-        </p>
-      </div>
-    </main>
+    <HootProvider>
+      <AppShell>
+        <ActiveRouteContent />
+      </AppShell>
+    </HootProvider>
   );
 }
 

@@ -1,0 +1,735 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  addDays,
+  clientPredictionProvider,
+  parseDate,
+  startOfDay,
+  toISODate,
+} from "../domain/prediction";
+import {
+  commitShopRun,
+  createEmptyInCartSession,
+  pullIntoTrip,
+  skipForTrip,
+  toggleStagedItem,
+  updateStagedEntry,
+  type CommitShopRunResult,
+} from "../domain/shoppingRun";
+import type {
+  HootState,
+  HouseholdConfig,
+  InCartSession,
+  Item,
+  PredictionResult,
+  Purchase,
+  TripBatch,
+} from "../domain/types";
+import { loadState, resetState, saveState } from "./storage";
+
+export type HootRoute = "today" | "shop" | "pantry" | "planning" | "settings";
+
+export interface ToastState {
+  id: string;
+  message: string;
+  canUndo: boolean;
+}
+
+export interface AddDialogPrefill {
+  barcode?: string;
+  name?: string;
+  targetRoute?: HootRoute;
+}
+
+export interface LogPurchaseOptions {
+  date?: string;
+  quantity?: number;
+  unitPrice?: number;
+  price?: number;
+  store?: string;
+  note?: string;
+  isOutlier?: boolean;
+}
+
+export type UpsertItemInput = Omit<Item, "id" | "purchases"> & {
+  id?: string;
+  purchases?: Purchase[];
+};
+
+export type SaveTripBatchInput = Omit<TripBatch, "id" | "createdAt"> & {
+  id?: string;
+  createdAt?: string;
+};
+
+interface UndoEntry {
+  id: string;
+  message: string;
+  previousState: HootState;
+}
+
+export interface HootStoreValue {
+  state: HootState;
+  items: Item[];
+  household: HouseholdConfig;
+  inCartSession: InCartSession;
+  tripBatches: TripBatch[];
+  predictionsById: Record<string, PredictionResult>;
+  referenceDate: Date;
+  activeRoute: HootRoute;
+  setActiveRoute: (route: HootRoute) => void;
+  selectedItemId: string | null;
+  setSelectedItemId: (id: string | null) => void;
+  isAddDialogOpen: boolean;
+  addDialogPrefill: AddDialogPrefill | null;
+  openAddDialog: (prefill?: AddDialogPrefill | null) => void;
+  closeAddDialog: () => void;
+  toast: ToastState | null;
+  dismissToast: () => void;
+  undoLast: () => boolean;
+  logPurchase: (itemId: string, options?: LogPurchaseOptions) => void;
+  snoozeItem: (itemId: string, daysOrUntil?: number | string) => void;
+  toggleCart: (itemId: string) => void;
+  skipItemForTrip: (itemId: string) => void;
+  pullItemIntoTrip: (itemId: string) => void;
+  updateCartEntry: (itemId: string, patch: { quantity?: number; price?: number }) => void;
+  commitTrip: (options?: { store?: string; date?: string }) => CommitShopRunResult;
+  discardTrip: () => void;
+  saveTripBatch: (batch: SaveTripBatchInput) => TripBatch;
+  deleteTripBatch: (batchId: string) => void;
+  setActiveBatch: (batchId: string | null) => void;
+  updateSettings: (patch: Partial<HouseholdConfig>) => void;
+  upsertItem: (input: UpsertItemInput) => Item;
+  deleteItem: (itemId: string) => void;
+  toggleOutlierPurchase: (itemId: string, purchaseId: string) => void;
+  updatePurchase: (itemId: string, purchaseId: string, patch: Partial<Purchase>) => void;
+  resetDemo: () => void;
+}
+
+export interface HootProviderProps {
+  children: ReactNode;
+  referenceDate?: Date;
+  initialState?: HootState;
+  initialRoute?: HootRoute;
+}
+
+const HootStoreContext = createContext<HootStoreValue | null>(null);
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function makeId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function tryParseDateOrFallback(input: string, fallback: Date): Date {
+  try {
+    return parseDate(input);
+  } catch {
+    return fallback;
+  }
+}
+
+export function HootProvider({
+  children,
+  referenceDate,
+  initialState,
+  initialRoute = "today",
+}: HootProviderProps) {
+  const refDate = useMemo(
+    () => startOfDay(referenceDate ?? new Date()),
+    [referenceDate]
+  );
+
+  const [state, setState] = useState<HootState>(
+    () => initialState ?? loadState(refDate)
+  );
+  const stateRef = useRef<HootState>(state);
+  stateRef.current = state;
+
+  const [activeRoute, setActiveRoute] = useState<HootRoute>(initialRoute);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [addDialogPrefill, setAddDialogPrefill] = useState<AddDialogPrefill | null>(null);
+
+  const undoStackRef = useRef<UndoEntry[]>([]);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  const commitState = useCallback(
+    (nextState: HootState, toastMessage?: string, undoable = false) => {
+      if (toastMessage && undoable) {
+        const entry: UndoEntry = {
+          id: makeId("undo"),
+          message: toastMessage,
+          previousState: stateRef.current,
+        };
+        undoStackRef.current = [...undoStackRef.current.slice(-14), entry];
+        setToast({ id: entry.id, message: toastMessage, canUndo: true });
+      } else if (toastMessage) {
+        setToast({ id: makeId("toast"), message: toastMessage, canUndo: false });
+      }
+
+      stateRef.current = nextState;
+      setState(nextState);
+      saveState(nextState);
+    },
+    []
+  );
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
+
+  const undoLast = useCallback((): boolean => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0) {
+      setToast(null);
+      return false;
+    }
+    const last = stack[stack.length - 1];
+    undoStackRef.current = stack.slice(0, -1);
+    stateRef.current = last.previousState;
+    setState(last.previousState);
+    saveState(last.previousState);
+    setToast(null);
+    return true;
+  }, []);
+
+  const openAddDialog = useCallback((prefill: AddDialogPrefill | null = null) => {
+    setAddDialogPrefill(prefill);
+    setIsAddDialogOpen(true);
+  }, []);
+
+  const closeAddDialog = useCallback(() => {
+    setIsAddDialogOpen(false);
+    setAddDialogPrefill(null);
+  }, []);
+
+  const logPurchase = useCallback(
+    (itemId: string, options: LogPurchaseOptions = {}) => {
+      const current = stateRef.current;
+      const target = current.items.find((item) => item.id === itemId);
+      if (!target) return;
+
+      const dateIso = options.date
+        ? toISODate(tryParseDateOrFallback(options.date, refDate))
+        : toISODate(refDate);
+
+      const fallbackQty = target.standardPackUnits > 0 ? target.standardPackUnits : 1;
+      const quantity =
+        options.quantity !== undefined &&
+        Number.isFinite(options.quantity) &&
+        options.quantity > 0
+          ? roundCurrency(options.quantity)
+          : fallbackQty;
+
+      const explicitPrice =
+        options.price !== undefined && Number.isFinite(options.price) && options.price >= 0
+          ? roundCurrency(options.price)
+          : undefined;
+      const explicitUnitPrice =
+        options.unitPrice !== undefined &&
+        Number.isFinite(options.unitPrice) &&
+        options.unitPrice >= 0
+          ? roundCurrency(options.unitPrice)
+          : undefined;
+
+      const resolvedPrice =
+        explicitPrice !== undefined
+          ? explicitPrice
+          : explicitUnitPrice !== undefined
+            ? roundCurrency(explicitUnitPrice * quantity)
+            : target.lastPrice !== undefined
+              ? roundCurrency(target.lastPrice * quantity)
+              : undefined;
+
+      const nextLastPrice =
+        explicitUnitPrice !== undefined && explicitUnitPrice > 0
+          ? explicitUnitPrice
+          : explicitPrice !== undefined && explicitPrice > 0
+            ? roundCurrency(explicitPrice / quantity)
+            : target.lastPrice;
+
+      const store = options.store ?? target.preferredStore;
+
+      const newPurchase: Purchase = {
+        id: makeId("pur"),
+        date: dateIso,
+        quantity,
+        unit: target.unit,
+        ...(resolvedPrice !== undefined ? { price: resolvedPrice } : {}),
+        ...(store ? { store } : {}),
+        ...(options.isOutlier ? { isOutlier: true } : {}),
+        ...(options.note ? { note: options.note } : {}),
+      };
+
+      const nextItems = current.items.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              purchases: [...item.purchases, newPurchase],
+              lastPrice: nextLastPrice,
+              snoozedUntil: null,
+              updatedAt: dateIso,
+              ...(item.isOneTime ? { completed: true } : {}),
+            }
+          : item
+      );
+
+      const nextEntries = { ...current.inCartSession.entries };
+      delete nextEntries[itemId];
+
+      const nextSession: InCartSession = {
+        ...current.inCartSession,
+        entries: nextEntries,
+        skippedItemIds: current.inCartSession.skippedItemIds.filter((id) => id !== itemId),
+        pulledInItemIds: current.inCartSession.pulledInItemIds.filter((id) => id !== itemId),
+      };
+
+      commitState(
+        {
+          ...current,
+          items: nextItems,
+          inCartSession: nextSession,
+        },
+        `Logged ${target.name}`,
+        true
+      );
+    },
+    [commitState, refDate]
+  );
+
+  const snoozeItem = useCallback(
+    (itemId: string, daysOrUntil: number | string = 3) => {
+      const current = stateRef.current;
+      const target = current.items.find((item) => item.id === itemId);
+      if (!target) return;
+
+      let untilIso: string;
+      if (typeof daysOrUntil === "string") {
+        untilIso = toISODate(tryParseDateOrFallback(daysOrUntil, refDate));
+      } else {
+        const days = Math.max(1, Math.round(daysOrUntil));
+        const pred = clientPredictionProvider.predictItem(
+          target,
+          current.household,
+          refDate
+        );
+        const baseDate = tryParseDateOrFallback(pred.basePredictedDate, refDate);
+        const anchor = baseDate.getTime() > refDate.getTime() ? baseDate : refDate;
+        untilIso = toISODate(addDays(anchor, days));
+      }
+
+      const nextItems = current.items.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              snoozedUntil: untilIso,
+              updatedAt: toISODate(refDate),
+            }
+          : item
+      );
+
+      commitState(
+        { ...current, items: nextItems },
+        `Snoozed ${target.name} until ${untilIso}`,
+        true
+      );
+    },
+    [commitState, refDate]
+  );
+
+  const toggleCart = useCallback(
+    (itemId: string) => {
+      const current = stateRef.current;
+      const target = current.items.find((item) => item.id === itemId);
+      if (!target) return;
+
+      const nextSession = toggleStagedItem(current.inCartSession, itemId, {
+        quantity: target.standardPackUnits > 0 ? target.standardPackUnits : 1,
+        price: target.lastPrice ?? 0,
+      });
+
+      commitState({ ...current, inCartSession: nextSession });
+    },
+    [commitState]
+  );
+
+  const skipItemForTrip = useCallback(
+    (itemId: string) => {
+      const current = stateRef.current;
+      const target = current.items.find((item) => item.id === itemId);
+      const wasSkipped = current.inCartSession.skippedItemIds.includes(itemId);
+      const nextSession = skipForTrip(current.inCartSession, itemId);
+
+      commitState(
+        { ...current, inCartSession: nextSession },
+        target && !wasSkipped ? `Skipped ${target.name} for this trip` : undefined,
+        !wasSkipped
+      );
+    },
+    [commitState]
+  );
+
+  const pullItemIntoTrip = useCallback(
+    (itemId: string) => {
+      const current = stateRef.current;
+      const nextSession = pullIntoTrip(current.inCartSession, itemId);
+      commitState({ ...current, inCartSession: nextSession });
+    },
+    [commitState]
+  );
+
+  const updateCartEntry = useCallback(
+    (itemId: string, patch: { quantity?: number; price?: number }) => {
+      const current = stateRef.current;
+      const nextSession = updateStagedEntry(current.inCartSession, itemId, patch);
+      commitState({ ...current, inCartSession: nextSession });
+    },
+    [commitState]
+  );
+
+  const commitTrip = useCallback(
+    (options: { store?: string; date?: string } = {}): CommitShopRunResult => {
+      const current = stateRef.current;
+      const commitDate = options.date
+        ? tryParseDateOrFallback(options.date, refDate)
+        : refDate;
+      const commitIso = toISODate(startOfDay(commitDate));
+      const sessionForCommit: InCartSession = options.store
+        ? { ...current.inCartSession, store: options.store }
+        : current.inCartSession;
+
+      const result = commitShopRun(current.items, sessionForCommit, commitDate);
+      if (result.committedCount === 0) {
+        return result;
+      }
+
+      const activeBatchId = current.inCartSession.activeTripBatchId;
+      const nextBatches = activeBatchId
+        ? current.tripBatches.map((batch) =>
+            batch.id === activeBatchId ? { ...batch, completedAt: commitIso } : batch
+          )
+        : current.tripBatches;
+
+      commitState(
+        {
+          ...current,
+          items: result.updatedItems,
+          inCartSession: createEmptyInCartSession(),
+          tripBatches: nextBatches,
+        },
+        `Logged ${result.committedCount} trip item${result.committedCount === 1 ? "" : "s"}`,
+        true
+      );
+
+      return result;
+    },
+    [commitState, refDate]
+  );
+
+  const discardTrip = useCallback(() => {
+    const current = stateRef.current;
+    commitState(
+      {
+        ...current,
+        inCartSession: createEmptyInCartSession(),
+      },
+      "Cleared current shopping run",
+      true
+    );
+  }, [commitState]);
+
+  const saveTripBatch = useCallback(
+    (batchInput: SaveTripBatchInput): TripBatch => {
+      const current = stateRef.current;
+      const nowIso = toISODate(refDate);
+      const existing = batchInput.id
+        ? current.tripBatches.find((batch) => batch.id === batchInput.id)
+        : undefined;
+
+      const saved: TripBatch = {
+        id: existing?.id ?? batchInput.id ?? makeId("batch"),
+        name: batchInput.name,
+        targetDate: batchInput.targetDate,
+        store: batchInput.store,
+        itemIds: [...batchInput.itemIds],
+        createdAt: existing?.createdAt ?? batchInput.createdAt ?? nowIso,
+        completedAt: batchInput.completedAt ?? existing?.completedAt ?? null,
+      };
+
+      const nextBatches = existing
+        ? current.tripBatches.map((batch) => (batch.id === saved.id ? saved : batch))
+        : [...current.tripBatches, saved];
+
+      commitState({ ...current, tripBatches: nextBatches });
+      return saved;
+    },
+    [commitState, refDate]
+  );
+
+  const deleteTripBatch = useCallback(
+    (batchId: string) => {
+      const current = stateRef.current;
+      const nextBatches = current.tripBatches.filter((batch) => batch.id !== batchId);
+      const nextSession =
+        current.inCartSession.activeTripBatchId === batchId
+          ? { ...current.inCartSession, activeTripBatchId: null }
+          : current.inCartSession;
+
+      commitState({
+        ...current,
+        tripBatches: nextBatches,
+        inCartSession: nextSession,
+      });
+    },
+    [commitState]
+  );
+
+  const setActiveBatch = useCallback(
+    (batchId: string | null) => {
+      const current = stateRef.current;
+      commitState({
+        ...current,
+        inCartSession: {
+          ...current.inCartSession,
+          activeTripBatchId: batchId,
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const updateSettings = useCallback(
+    (patch: Partial<HouseholdConfig>) => {
+      const current = stateRef.current;
+      commitState({
+        ...current,
+        household: {
+          ...current.household,
+          ...patch,
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const upsertItem = useCallback(
+    (input: UpsertItemInput): Item => {
+      const current = stateRef.current;
+      const nowIso = toISODate(refDate);
+      const existing = input.id
+        ? current.items.find((item) => item.id === input.id)
+        : undefined;
+
+      const saved: Item = {
+        ...existing,
+        ...input,
+        id: existing?.id ?? input.id ?? makeId("item"),
+        purchases: input.purchases ?? existing?.purchases ?? [],
+        createdAt: existing?.createdAt ?? input.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+
+      const nextItems = existing
+        ? current.items.map((item) => (item.id === saved.id ? saved : item))
+        : [saved, ...current.items];
+
+      commitState({ ...current, items: nextItems });
+      return saved;
+    },
+    [commitState, refDate]
+  );
+
+  const deleteItem = useCallback(
+    (itemId: string) => {
+      const current = stateRef.current;
+      const target = current.items.find((item) => item.id === itemId);
+      if (!target) return;
+
+      const nextEntries = { ...current.inCartSession.entries };
+      delete nextEntries[itemId];
+
+      const nextState: HootState = {
+        ...current,
+        items: current.items.filter((item) => item.id !== itemId),
+        inCartSession: {
+          ...current.inCartSession,
+          entries: nextEntries,
+          skippedItemIds: current.inCartSession.skippedItemIds.filter((id) => id !== itemId),
+          pulledInItemIds: current.inCartSession.pulledInItemIds.filter((id) => id !== itemId),
+        },
+        tripBatches: current.tripBatches.map((batch) => ({
+          ...batch,
+          itemIds: batch.itemIds.filter((id) => id !== itemId),
+        })),
+      };
+
+      if (selectedItemId === itemId) {
+        setSelectedItemId(null);
+      }
+
+      commitState(nextState, `Deleted ${target.name}`, true);
+    },
+    [commitState, selectedItemId]
+  );
+
+  const toggleOutlierPurchase = useCallback(
+    (itemId: string, purchaseId: string) => {
+      const current = stateRef.current;
+      const nextItems = current.items.map((item) => {
+        if (item.id !== itemId) return item;
+        return {
+          ...item,
+          purchases: item.purchases.map((purchase) =>
+            purchase.id === purchaseId
+              ? { ...purchase, isOutlier: !purchase.isOutlier }
+              : purchase
+          ),
+          updatedAt: toISODate(refDate),
+        };
+      });
+
+      commitState({ ...current, items: nextItems });
+    },
+    [commitState, refDate]
+  );
+
+  const updatePurchase = useCallback(
+    (itemId: string, purchaseId: string, patch: Partial<Purchase>) => {
+      const current = stateRef.current;
+      const nextItems = current.items.map((item) => {
+        if (item.id !== itemId) return item;
+        return {
+          ...item,
+          purchases: item.purchases.map((purchase) =>
+            purchase.id === purchaseId ? { ...purchase, ...patch } : purchase
+          ),
+          updatedAt: toISODate(refDate),
+        };
+      });
+
+      commitState({ ...current, items: nextItems });
+    },
+    [commitState, refDate]
+  );
+
+  const resetDemo = useCallback(() => {
+    const fresh = resetState(refDate);
+    undoStackRef.current = [];
+    setSelectedItemId(null);
+    stateRef.current = fresh;
+    setState(fresh);
+    setToast({ id: makeId("toast"), message: "Demo dataset restored", canUndo: false });
+  }, [refDate]);
+
+  const predictionsById = useMemo(() => {
+    const map: Record<string, PredictionResult> = {};
+    for (const item of state.items) {
+      map[item.id] = clientPredictionProvider.predictItem(
+        item,
+        state.household,
+        refDate
+      );
+    }
+    return map;
+  }, [state.items, state.household, refDate]);
+
+  const value = useMemo<HootStoreValue>(
+    () => ({
+      state,
+      items: state.items,
+      household: state.household,
+      inCartSession: state.inCartSession,
+      tripBatches: state.tripBatches,
+      predictionsById,
+      referenceDate: refDate,
+      activeRoute,
+      setActiveRoute,
+      selectedItemId,
+      setSelectedItemId,
+      isAddDialogOpen,
+      addDialogPrefill,
+      openAddDialog,
+      closeAddDialog,
+      toast,
+      dismissToast,
+      undoLast,
+      logPurchase,
+      snoozeItem,
+      toggleCart,
+      skipItemForTrip,
+      pullItemIntoTrip,
+      updateCartEntry,
+      commitTrip,
+      discardTrip,
+      saveTripBatch,
+      deleteTripBatch,
+      setActiveBatch,
+      updateSettings,
+      upsertItem,
+      deleteItem,
+      toggleOutlierPurchase,
+      updatePurchase,
+      resetDemo,
+    }),
+    [
+      state,
+      predictionsById,
+      refDate,
+      activeRoute,
+      selectedItemId,
+      isAddDialogOpen,
+      addDialogPrefill,
+      openAddDialog,
+      closeAddDialog,
+      toast,
+      dismissToast,
+      undoLast,
+      logPurchase,
+      snoozeItem,
+      toggleCart,
+      skipItemForTrip,
+      pullItemIntoTrip,
+      updateCartEntry,
+      commitTrip,
+      discardTrip,
+      saveTripBatch,
+      deleteTripBatch,
+      setActiveBatch,
+      updateSettings,
+      upsertItem,
+      deleteItem,
+      toggleOutlierPurchase,
+      updatePurchase,
+      resetDemo,
+    ]
+  );
+
+  return (
+    <HootStoreContext.Provider value={value}>{children}</HootStoreContext.Provider>
+  );
+}
+
+export function useHootStore(): HootStoreValue {
+  const ctx = useContext(HootStoreContext);
+  if (!ctx) {
+    throw new Error("useHootStore must be used inside a HootProvider");
+  }
+  return ctx;
+}
