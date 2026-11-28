@@ -1045,6 +1045,177 @@
   color: var(--ink-faint);
 }
 
+/* DueBar & 4-Zone HorizonLane */
+.hoot-due-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.hoot-due-bar.is-compact {
+  max-width: 180px;
+  margin-top: 2px;
+}
+
+.hoot-due-track {
+  flex: 1 1 auto;
+  min-width: 64px;
+  height: 5px;
+  border-radius: var(--radius-tag);
+  background-color: var(--bg-tinted);
+  overflow: hidden;
+}
+
+.hoot-due-bar:not(.is-compact) .hoot-due-track {
+  height: 6px;
+}
+
+.hoot-due-fill {
+  height: 100%;
+  border-radius: var(--radius-tag);
+  transition: width 160ms ease;
+}
+
+.hoot-due-fill.is-overdue {
+  background-color: var(--urgency-overdue-rail);
+}
+
+.hoot-due-fill.is-soon {
+  background-color: var(--urgency-soon-rail);
+}
+
+.hoot-due-fill.is-watch {
+  background-color: var(--urgency-watch-rail);
+}
+
+.hoot-due-fill.is-steady {
+  background-color: var(--urgency-steady-rail);
+}
+
+.hoot-due-label {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.hoot-horizon-lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
+  background-color: var(--bg-quiet);
+}
+
+.hoot-horizon-rail,
+.hoot-horizon-labels {
+  display: grid;
+  grid-template-columns: 3.2fr 2fr 2fr 2.8fr;
+  gap: 3px;
+}
+
+.hoot-horizon-rail {
+  position: relative;
+  height: 10px;
+  margin-top: 24px;
+}
+
+.hoot-horizon-seg {
+  border-radius: var(--radius-tag);
+  opacity: 0.28;
+}
+
+.hoot-horizon-seg.seg-overdue {
+  background-color: var(--urgency-overdue-rail);
+}
+
+.hoot-horizon-seg.seg-soon {
+  background-color: var(--urgency-soon-rail);
+}
+
+.hoot-horizon-seg.seg-watch {
+  background-color: var(--urgency-watch-rail);
+}
+
+.hoot-horizon-seg.seg-steady {
+  background-color: var(--urgency-steady-rail);
+}
+
+.hoot-horizon-lane.is-overdue .seg-overdue,
+.hoot-horizon-lane.is-soon .seg-soon,
+.hoot-horizon-lane.is-watch .seg-watch,
+.hoot-horizon-lane.is-steady .seg-steady {
+  opacity: 1;
+}
+
+.hoot-horizon-today {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-1px);
+  border-radius: var(--radius-tag);
+  background-color: var(--ink-night);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.hoot-horizon-pointer {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  transform: translateX(-1.5px);
+  border-radius: var(--radius-tag);
+  background-color: var(--ink-night);
+  z-index: 2;
+}
+
+.hoot-horizon-pointer-tag {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: var(--radius-tag);
+  background-color: var(--ink-night);
+  color: var(--ink-on-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hoot-horizon-pointer[data-align="left"] .hoot-horizon-pointer-tag {
+  left: 0;
+  transform: none;
+}
+
+.hoot-horizon-pointer[data-align="right"] .hoot-horizon-pointer-tag {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.hoot-horizon-labels {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.hoot-horizon-labels span:nth-child(2),
+.hoot-horizon-labels span:nth-child(3) {
+  text-align: center;
+}
+
+.hoot-horizon-labels span:nth-child(4) {
+  text-align: right;
+}
+
 /* RhythmTrack */
 .hoot-rhythm-track {
   display: flex;

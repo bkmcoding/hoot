@@ -354,6 +354,11 @@ describe("PantryView & TodayView Split Inspector", () => {
     expect(
       within(inspector).getByRole("heading", { name: "Whole Milk" })
     ).toBeInTheDocument();
+    expect(within(inspector).getByTestId("due-bar")).toHaveAttribute(
+      "data-zone",
+      "overdue"
+    );
+    expect(within(inspector).getByTestId("horizon-lane")).toBeInTheDocument();
     expect(within(inspector).getByTestId("rhythm-track")).toBeInTheDocument();
   });
 });

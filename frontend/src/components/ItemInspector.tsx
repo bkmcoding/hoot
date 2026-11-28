@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { parseDate } from "../domain/prediction";
+import { depletionFor, parseDate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type {
   Item,
@@ -8,6 +8,8 @@ import type {
   UrgencyZone,
 } from "../domain/types";
 import { useHootStore } from "../state/useHootStore";
+import { DueBar } from "./DueBar";
+import { HorizonLane } from "./HorizonLane";
 import { RhythmTrack } from "./RhythmTrack";
 
 type InspectorTab = "rhythm" | "nutrition";
@@ -475,6 +477,18 @@ export function ItemInspector() {
               </>
             )}
           </p>
+
+          <DueBar
+            depletion={depletionFor(selectedItem, prediction, referenceDate)}
+            compact={false}
+            showLabel
+          />
+
+          <HorizonLane
+            item={selectedItem}
+            prediction={prediction}
+            leadTimeBufferDays={household.leadTimeBufferDays}
+          />
 
           <RhythmTrack
             item={selectedItem}
