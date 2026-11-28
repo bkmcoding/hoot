@@ -1,6 +1,8 @@
 import type {
   ConfidenceLevel,
   ConfidenceStrictness,
+  DepletionInfo,
+  HorizonPosition,
   HouseholdConfig,
   Item,
   ModelBasis,
@@ -465,3 +467,87 @@ export const clientPredictionProvider: PredictionProvider = {
     };
   },
 };
+
+export function depletionFor(
+  item: Item,
+  prediction: PredictionResult,
+  referenceDate: Date = startOfDay(new Date())
+): DepletionInfo | null {
+  if (item.isOneTime || item.isPaused || prediction.zone === "paused") {
+    return null;
+  }
+
+  const today = startOfDay(referenceDate);
+  const validPurchases = item.purchases
+    .filter((p) => !p.isOutlier)
+    .map((p) => parseDate(p.date))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  const latestPurchaseDate = validPurchases.length
+    ? validPurchases[validPurchases.length - 1]
+    : null;
+  const predictedDate = parseDate(prediction.predictedDate);
+  const cycleTotalDays = latestPurchaseDate
+    ? Math.max(1, diffDays(latestPurchaseDate, predictedDate))
+    : Math.max(1, Math.round(prediction.cycleDays));
+  const daysRemaining = diffDays(today, predictedDate);
+
+  if (daysRemaining < 0) {
+    const overdueDays = Math.abs(daysRemaining);
+    return {
+      percentRemaining: 0,
+      urgencyPercent: 100,
+      zone: prediction.zone,
+      phrase: `0% left · ${overdueDays}d overdue`,
+      cycleTotalDays,
+      daysRemaining,
+    };
+  }
+
+  const ratio = clamp(daysRemaining / cycleTotalDays, 0, 1);
+  const percentRemaining = Math.round(ratio * 100);
+  const urgencyPercent = clamp(100 - percentRemaining, 10, 100);
+  const phrase =
+    daysRemaining === 0
+      ? "Due today"
+      : `${percentRemaining}% left · ${daysRemaining}d left`;
+
+  return {
+    percentRemaining,
+    urgencyPercent,
+    zone: prediction.zone,
+    phrase,
+    cycleTotalDays,
+    daysRemaining,
+  };
+}
+
+export function horizonPositionFor(
+  daysRemaining: number,
+  leadTimeBufferDays = 2
+): HorizonPosition {
+  const safeBuffer = Math.max(1, Math.round(leadTimeBufferDays));
+  const watchEndDays = Math.max(safeBuffer + 4, 7);
+  const todayPercent = 32;
+
+  let positionPercent: number;
+  if (daysRemaining < 0) {
+    const clampedOverdue = clamp((daysRemaining + 7) / 7, 0, 1);
+    positionPercent = 4 + clampedOverdue * (todayPercent - 4);
+  } else if (daysRemaining <= safeBuffer) {
+    positionPercent = todayPercent + (daysRemaining / safeBuffer) * 20;
+  } else if (daysRemaining <= watchEndDays) {
+    const watchSpan = Math.max(1, watchEndDays - safeBuffer);
+    positionPercent = 52 + ((daysRemaining - safeBuffer) / watchSpan) * 20;
+  } else {
+    const steadySpan = 21;
+    const progress = clamp((daysRemaining - watchEndDays) / steadySpan, 0, 1);
+    positionPercent = 72 + progress * 24;
+  }
+
+  return {
+    positionPercent: Math.round(positionPercent * 100) / 100,
+    todayPercent,
+    watchEndDays,
+  };
+}

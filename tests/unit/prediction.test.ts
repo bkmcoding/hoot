@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   clientPredictionProvider,
+  depletionFor,
+  horizonPositionFor,
   parseDate,
   startOfDay,
   toISODate,
@@ -305,5 +307,62 @@ describe("clientPredictionProvider", () => {
     expect(oneTimePending.modelBasis).toBe("one_time");
     expect(oneTimePending.zone).toBe("dueSoon");
     expect(oneTimePending.daysRemaining).toBe(0);
+  });
+});
+
+describe("depletionFor and horizonPositionFor", () => {
+  it("computes depletion percentages and urgency fill across overdue, due-today, and mid-cycle states", () => {
+    const item = makeItem({
+      baselineDays: 10,
+      purchases: [{ id: "p1", date: "2026-11-10", quantity: 1 }],
+    });
+
+    const midRef = parseDate("2026-11-15");
+    const midPred = clientPredictionProvider.predictItem(item, baseConfig, midRef);
+    const midDep = depletionFor(item, midPred, midRef);
+    expect(midDep).not.toBeNull();
+    expect(midDep?.percentRemaining).toBe(50);
+    expect(midDep?.urgencyPercent).toBe(50);
+    expect(midDep?.phrase).toBe("50% left · 5d left");
+
+    const dueRef = parseDate("2026-11-20");
+    const duePred = clientPredictionProvider.predictItem(item, baseConfig, dueRef);
+    const dueDep = depletionFor(item, duePred, dueRef);
+    expect(dueDep?.percentRemaining).toBe(0);
+    expect(dueDep?.urgencyPercent).toBe(100);
+    expect(dueDep?.phrase).toBe("Due today");
+
+    const lateRef = parseDate("2026-11-23");
+    const latePred = clientPredictionProvider.predictItem(item, baseConfig, lateRef);
+    const lateDep = depletionFor(item, latePred, lateRef);
+    expect(lateDep?.percentRemaining).toBe(0);
+    expect(lateDep?.urgencyPercent).toBe(100);
+    expect(lateDep?.phrase).toBe("0% left · 3d overdue");
+  });
+
+  it("returns null depletion for paused and one-time items", () => {
+    const ref = parseDate("2026-11-20");
+    const paused = makeItem({ isPaused: true });
+    const oneTime = makeItem({ isOneTime: true });
+    expect(
+      depletionFor(paused, clientPredictionProvider.predictItem(paused, baseConfig, ref), ref)
+    ).toBeNull();
+    expect(
+      depletionFor(oneTime, clientPredictionProvider.predictItem(oneTime, baseConfig, ref), ref)
+    ).toBeNull();
+  });
+
+  it("maps daysRemaining cleanly across the 4 horizon segments", () => {
+    const overdue = horizonPositionFor(-4, 2);
+    const dueToday = horizonPositionFor(0, 2);
+    const watch = horizonPositionFor(5, 2);
+    const steady = horizonPositionFor(18, 2);
+
+    expect(overdue.positionPercent).toBeLessThan(overdue.todayPercent);
+    expect(dueToday.positionPercent).toBe(dueToday.todayPercent);
+    expect(watch.positionPercent).toBeGreaterThan(52);
+    expect(watch.positionPercent).toBeLessThanOrEqual(72);
+    expect(steady.positionPercent).toBeGreaterThan(72);
+    expect(steady.positionPercent).toBeLessThanOrEqual(96);
   });
 });

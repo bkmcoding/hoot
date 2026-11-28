@@ -112,6 +112,21 @@ export interface PredictionResult {
   deferralDays: number;
 }
 
+export interface DepletionInfo {
+  percentRemaining: number;
+  urgencyPercent: number;
+  zone: UrgencyZone;
+  phrase: string;
+  cycleTotalDays: number;
+  daysRemaining: number;
+}
+
+export interface HorizonPosition {
+  positionPercent: number;
+  todayPercent: number;
+  watchEndDays: number;
+}
+
 export interface PredictionProvider {
   readonly id: string;
   readonly name: string;
