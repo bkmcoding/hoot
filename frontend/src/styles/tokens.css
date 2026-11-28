@@ -30,12 +30,16 @@
   /* Semantic Urgency (Dual-Coded) */
   --urgency-overdue-ink: #9a3420;
   --urgency-overdue-bg: #f8e6de;
+  --urgency-overdue-rail: #b8492f;
   --urgency-soon-ink: #8a5208;
   --urgency-soon-bg: #f8ead0;
+  --urgency-soon-rail: #c98a2e;
   --urgency-watch-ink: #3d5a73;
   --urgency-watch-bg: #e6ecee;
+  --urgency-watch-rail: #5f7d94;
   --urgency-steady-ink: #46603f;
   --urgency-steady-bg: #e7eedd;
+  --urgency-steady-rail: #6b8562;
 
   /* Typography */
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

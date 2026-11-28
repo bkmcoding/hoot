@@ -42,10 +42,10 @@ Define all color tokens in `:root` in `frontend/src/styles/tokens.css`. Never us
 
 Every urgency state must pair color with explicit text or icon label—never color alone:
 
-- **Overdue:** Ink `#9a3420` on tint `#f8e6de`
-- **Due Soon:** Ink `#8a5208` on tint `#f8ead0`
-- **Watch:** Ink `#3d5a73` on tint `#e6ecee`
-- **Steady / On Track:** Ink `#46603f` on tint `#e7eedd`
+- **Overdue:** Ink `#9a3420` on tint `#f8e6de` · bar `#b8492f`
+- **Due Soon:** Ink `#8a5208` on tint `#f8ead0` · bar `#c98a2e`
+- **Watch:** Ink `#3d5a73` on tint `#e6ecee` · bar `#5f7d94`
+- **Steady / On Track:** Ink `#46603f` on tint `#e7eedd` · bar `#6b8562`
 
 ## Typography
 
