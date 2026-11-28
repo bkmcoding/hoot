@@ -77,6 +77,10 @@ describe("TodayView", () => {
     const milkRow = screen.getByTestId("today-row-item-whole-milk");
     expect(milkRow).toBeInTheDocument();
     expect(within(milkRow).getByText("Overdue")).toBeInTheDocument();
+    expect(within(milkRow).getByTestId("due-bar")).toHaveAttribute(
+      "data-zone",
+      "overdue"
+    );
 
     const timingEl = within(milkRow).getByTestId("today-timing-item-whole-milk");
     expect(timingEl).toHaveClass("tabular-nums");

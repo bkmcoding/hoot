@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { DueBar } from "../components/DueBar";
 import {
   AllergenBadge,
   formatCountdown,
@@ -7,6 +8,7 @@ import {
   getUrgencyTagClass,
   ItemInspector,
 } from "../components/ItemInspector";
+import { depletionFor } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type { Item, PredictionResult } from "../domain/types";
 import { useHootStore } from "../state/useHootStore";
@@ -41,6 +43,7 @@ function compareEntries(a: StreamEntry, b: StreamEntry): number {
 
 interface TodayRowProps {
   entry: StreamEntry;
+  referenceDate: Date;
   refYear: number;
   isSelected: boolean;
   inCart: boolean;
@@ -52,6 +55,7 @@ interface TodayRowProps {
 
 function TodayItemRow({
   entry,
+  referenceDate,
   refYear,
   isSelected,
   inCart,
@@ -71,28 +75,33 @@ function TodayItemRow({
     metaParts.push(`${Math.round(pred.cycleDays)}d cycle`);
   }
 
+  const depletion = depletionFor(item, pred, referenceDate);
+
   return (
     <li
       className={`hoot-stream-row${isSelected ? " is-selected" : ""}`}
       data-testid={`today-row-${item.id}`}
     >
-      <button
-        type="button"
-        className="hoot-stream-select"
-        aria-pressed={isSelected}
-        onClick={() => onSelect(item.id)}
-      >
-        <div className="hoot-stream-title-line">
-          <span className={getUrgencyTagClass(pred.zone)}>
-            {getUrgencyLabel(pred.zone)}
-          </span>
-          <span className="hoot-stream-name">{item.name}</span>
-          {pred.isDeferred && <span className="hoot-tag hoot-tag--neutral">Snoozed</span>}
-          {item.isOneTime && <span className="hoot-tag hoot-tag--neutral">One-time</span>}
-        </div>
-        <div className="hoot-stream-meta">{metaParts.join(" · ")}</div>
-        <AllergenBadge conflicts={conflicts} />
-      </button>
+      <div className="hoot-stream-primary">
+        <button
+          type="button"
+          className="hoot-stream-select"
+          aria-pressed={isSelected}
+          onClick={() => onSelect(item.id)}
+        >
+          <div className="hoot-stream-title-line">
+            <span className={getUrgencyTagClass(pred.zone)}>
+              {getUrgencyLabel(pred.zone)}
+            </span>
+            <span className="hoot-stream-name">{item.name}</span>
+            {pred.isDeferred && <span className="hoot-tag hoot-tag--neutral">Snoozed</span>}
+            {item.isOneTime && <span className="hoot-tag hoot-tag--neutral">One-time</span>}
+          </div>
+          <div className="hoot-stream-meta tabular-nums">{metaParts.join(" · ")}</div>
+          <AllergenBadge conflicts={conflicts} />
+        </button>
+        <DueBar depletion={depletion} />
+      </div>
 
       <div
         className="hoot-stream-timing tabular-nums"
@@ -312,6 +321,7 @@ export function TodayView() {
               <TodayItemRow
                 key={entry.item.id}
                 entry={entry}
+                referenceDate={referenceDate}
                 refYear={refYear}
                 isSelected={selectedItemId === entry.item.id}
                 inCart={Boolean(inCartSession.entries[entry.item.id]?.checked)}
@@ -338,6 +348,7 @@ export function TodayView() {
               <TodayItemRow
                 key={entry.item.id}
                 entry={entry}
+                referenceDate={referenceDate}
                 refYear={refYear}
                 isSelected={selectedItemId === entry.item.id}
                 inCart={Boolean(inCartSession.entries[entry.item.id]?.checked)}
@@ -364,6 +375,7 @@ export function TodayView() {
               <TodayItemRow
                 key={entry.item.id}
                 entry={entry}
+                referenceDate={referenceDate}
                 refYear={refYear}
                 isSelected={selectedItemId === entry.item.id}
                 inCart={Boolean(inCartSession.entries[entry.item.id]?.checked)}
@@ -408,6 +420,7 @@ export function TodayView() {
                 <TodayItemRow
                   key={entry.item.id}
                   entry={entry}
+                  referenceDate={referenceDate}
                   refYear={refYear}
                   isSelected={selectedItemId === entry.item.id}
                   inCart={Boolean(inCartSession.entries[entry.item.id]?.checked)}

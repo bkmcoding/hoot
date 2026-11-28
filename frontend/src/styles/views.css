@@ -258,8 +258,16 @@
   background-color: var(--sage-pale);
 }
 
-.hoot-stream-select {
+.hoot-stream-primary {
   grid-area: select;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hoot-stream-select {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
