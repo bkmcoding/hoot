@@ -155,7 +155,7 @@ export function AppShell({ children }: AppShellProps) {
         </nav>
 
         <div className="hoot-rail-footer">
-          <span className="tabular-nums">{items.length}</span> tracked staples
+          <span className="tabular-nums">{items.length}</span> household items
         </div>
       </aside>
 

@@ -416,7 +416,7 @@ export function AddOrScanDialog() {
               </div>
 
               <div className="hoot-existing-match-title">{matchedItem.name}</div>
-              <div className="hoot-existing-match-meta">
+              <div className="hoot-existing-match-meta tabular-nums">
                 {[
                   matchedItem.productProfile?.brand,
                   matchedItem.aisle ?? matchedItem.category,
