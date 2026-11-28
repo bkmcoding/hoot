@@ -305,7 +305,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px var(--space-2);
+  gap: 4px 6px;
   max-width: 100%;
   min-width: 0;
 }
@@ -315,43 +315,44 @@
   align-items: center;
   gap: 4px;
   max-width: 100%;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: var(--radius-tag);
   font-size: 0.75rem;
+  font-weight: 400;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .hoot-meta-chip.is-aisle {
   border: 1px solid var(--border-hairline);
-  background-color: var(--bg-quiet);
-  color: var(--ink-soft);
-  font-weight: 500;
+  background-color: var(--bg-paper);
+  color: var(--ink-faint);
 }
 
 .hoot-meta-chip.is-store {
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-paper);
-  color: var(--ink-primary);
-  font-weight: 600;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-quiet);
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .hoot-meta-chip.is-brand {
   border: 1px dashed var(--border-hairline);
   background-color: transparent;
   color: var(--ink-soft);
-  font-weight: 500;
 }
 
 .hoot-meta-chip-icon {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   flex-shrink: 0;
-  color: var(--sage);
+  color: var(--ink-faint);
+  opacity: 0.85;
 }
 
 .hoot-meta-specs {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: 400;
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
@@ -1001,21 +1002,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-5) var(--space-4);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-panel);
-  background-color: var(--bg-quiet);
+  padding: var(--space-3) 0;
 }
 
 .hoot-inspector-empty-title {
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-primary);
 }
 
 .hoot-inspector-empty-copy {
   font-size: 0.875rem;
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 
 .hoot-inspector {
