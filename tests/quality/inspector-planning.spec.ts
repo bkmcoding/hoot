@@ -7,16 +7,15 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
 
-    await page
-      .getByTestId("today-row-item-whole-milk")
-      .locator(".hoot-stream-select")
-      .click();
+    const milkRow = page.getByTestId("today-row-item-whole-milk");
+    await expect(milkRow.getByRole("meter")).toBeVisible();
+    await milkRow.locator(".hoot-stream-select").click();
 
     const inspector = page.getByTestId("item-inspector");
     await expect(inspector).toBeVisible();
-    await expect(
-      page.getByTestId("today-row-item-whole-milk")
-    ).toBeVisible();
+    await expect(milkRow).toBeVisible();
+    await expect(inspector.getByRole("meter")).toBeVisible();
+    await expect(inspector.getByTestId("horizon-lane")).toBeVisible();
 
     const rhythmTab = inspector.getByRole("tab", {
       name: "Rhythm & Prediction",
@@ -68,6 +67,34 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
       .innerText();
     expect(updatedMetrics).not.toBe(initialMetrics);
     expect(updatedSummary).not.toBe(initialSummary);
+  });
+
+  test("tablet push-detail shows Back button at 768x1024 and Pantry displays due bars", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/");
+
+    const milkRow = page.getByTestId("today-row-item-whole-milk");
+    await expect(milkRow.getByRole("meter")).toBeVisible();
+    await milkRow.locator(".hoot-stream-select").click();
+
+    const inspector = page.getByTestId("item-inspector");
+    await expect(inspector).toBeVisible();
+    await expect(milkRow).toBeHidden();
+
+    const backButton = inspector.getByRole("button", { name: /Back/ });
+    await expect(backButton).toBeVisible();
+    await backButton.click();
+    await expect(milkRow).toBeVisible();
+
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("button", { name: /^Pantry/ })
+      .click();
+    await expect(
+      page.getByTestId("pantry-row-item-whole-milk").getByRole("meter")
+    ).toBeVisible();
   });
 
   test("mobile item tap pushes detail view with Back button", async ({
