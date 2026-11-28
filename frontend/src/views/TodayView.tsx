@@ -8,6 +8,7 @@ import {
   getUrgencyTagClass,
   ItemInspector,
 } from "../components/ItemInspector";
+import { ItemMetaBadges } from "../components/ItemMetaBadges";
 import { depletionFor } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type { Item, PredictionResult } from "../domain/types";
@@ -65,15 +66,10 @@ function TodayItemRow({
   onToggleCart,
 }: TodayRowProps) {
   const { item, pred, conflicts } = entry;
-  const metaParts = [
-    item.aisle ?? item.category,
-    item.preferredStore,
+  const specParts = [
     `${item.standardPackUnits} ${item.unit}`,
-  ].filter(Boolean);
-
-  if (pred.cycleDays > 0 && !item.isOneTime) {
-    metaParts.push(`${Math.round(pred.cycleDays)}d cycle`);
-  }
+    pred.cycleDays > 0 && !item.isOneTime ? `${Math.round(pred.cycleDays)}d cycle` : null,
+  ];
 
   const depletion = depletionFor(item, pred, referenceDate);
 
@@ -97,7 +93,11 @@ function TodayItemRow({
             {pred.isDeferred && <span className="hoot-tag hoot-tag--neutral">Snoozed</span>}
             {item.isOneTime && <span className="hoot-tag hoot-tag--neutral">One-time</span>}
           </div>
-          <div className="hoot-stream-meta tabular-nums">{metaParts.join(" · ")}</div>
+          <ItemMetaBadges
+            aisle={item.aisle ?? item.category}
+            store={item.preferredStore}
+            specs={specParts}
+          />
           <AllergenBadge conflicts={conflicts} />
         </button>
         <DueBar depletion={depletion} />

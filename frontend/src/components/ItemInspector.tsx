@@ -10,6 +10,7 @@ import type {
 import { useHootStore } from "../state/useHootStore";
 import { DueBar } from "./DueBar";
 import { HorizonLane } from "./HorizonLane";
+import { ItemMetaBadges } from "./ItemMetaBadges";
 import { RhythmTrack } from "./RhythmTrack";
 
 type InspectorTab = "rhythm" | "nutrition";
@@ -338,13 +339,6 @@ export function ItemInspector() {
       }`
     : "—";
 
-  const metaParts = [
-    profile?.brand,
-    selectedItem.aisle ?? selectedItem.category,
-    selectedItem.preferredStore,
-    `${selectedItem.standardPackUnits} ${selectedItem.unit}`,
-  ].filter(Boolean);
-
   return (
     <div className="hoot-inspector" data-testid="item-inspector">
       <div className="hoot-inspector-topbar">
@@ -370,7 +364,12 @@ export function ItemInspector() {
           )}
         </div>
         <h2 className="hoot-inspector-title">{selectedItem.name}</h2>
-        <p className="hoot-inspector-meta">{metaParts.join(" · ")}</p>
+        <ItemMetaBadges
+          brand={profile?.brand}
+          aisle={selectedItem.aisle ?? selectedItem.category}
+          store={selectedItem.preferredStore}
+          specs={[`${selectedItem.standardPackUnits} ${selectedItem.unit}`]}
+        />
       </header>
 
       <div className="hoot-inspector-actions">

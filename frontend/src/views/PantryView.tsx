@@ -10,6 +10,7 @@ import {
   ItemInspector,
   resolveTypicalPrice,
 } from "../components/ItemInspector";
+import { ItemMetaBadges } from "../components/ItemMetaBadges";
 import { depletionFor } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type { Item, PredictionResult } from "../domain/types";
@@ -241,16 +242,12 @@ export function PantryView() {
                 const inCart = Boolean(inCartSession.entries[item.id]?.checked);
                 const typicalPrice = resolveTypicalPrice(item);
 
-                const metaParts = [
-                  item.productProfile?.brand,
-                  item.category,
+                const specParts = [
                   `${item.standardPackUnits} ${item.unit}`,
-                  item.preferredStore,
-                ].filter(Boolean);
-
-                if (pred.cycleDays > 0 && !item.isOneTime) {
-                  metaParts.push(`${Math.round(pred.cycleDays)}d cycle`);
-                }
+                  pred.cycleDays > 0 && !item.isOneTime
+                    ? `${Math.round(pred.cycleDays)}d cycle`
+                    : null,
+                ];
 
                 const depletion = depletionFor(item, pred, referenceDate);
 
@@ -284,7 +281,12 @@ export function PantryView() {
                             <span className="hoot-tag hoot-tag--neutral">Snoozed</span>
                           )}
                         </div>
-                        <div className="hoot-stream-meta tabular-nums">{metaParts.join(" · ")}</div>
+                        <ItemMetaBadges
+                          brand={item.productProfile?.brand}
+                          aisle={item.aisle ?? item.category}
+                          store={item.preferredStore}
+                          specs={specParts}
+                        />
                         <AllergenBadge conflicts={conflicts} />
                       </button>
                       <DueBar depletion={depletion} />

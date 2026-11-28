@@ -7,6 +7,7 @@ import {
   getUrgencyLabel,
   getUrgencyTagClass,
 } from "../components/ItemInspector";
+import { ItemMetaBadges } from "../components/ItemMetaBadges";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import { buildWeeklyForecast, type ForecastEntry } from "../domain/shoppingRun";
@@ -341,14 +342,11 @@ export function PlanningView() {
                                 household.restrictedAllergens
                               );
 
-                              const metaParts = [
-                                groupMode === "category"
-                                  ? store || "Any store"
-                                  : item.category,
+                              const specParts = [
                                 `${item.standardPackUnits} ${item.unit}`,
                                 formatCountdown(item, prediction),
                                 formatShortDate(prediction.predictedDate, refYear),
-                              ].filter(Boolean);
+                              ];
 
                               return (
                                 <li
@@ -397,9 +395,17 @@ export function PlanningView() {
                                         {item.name}
                                       </span>
                                     </div>
-                                    <div className="hoot-stream-meta tabular-nums">
-                                      {metaParts.join(" · ")}
-                                    </div>
+                                    <ItemMetaBadges
+                                      aisle={
+                                        groupMode === "store" ? item.category : undefined
+                                      }
+                                      store={
+                                        groupMode === "category"
+                                          ? store || "Any store"
+                                          : undefined
+                                      }
+                                      specs={specParts}
+                                    />
                                     <AllergenBadge conflicts={conflicts} />
                                   </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ItemMetaBadges } from "../components/ItemMetaBadges";
 import { parseDate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import {
@@ -225,11 +226,10 @@ function ShopItemRow({
     entry;
   const tag = getZoneTag(prediction.zone, inclusionReason);
 
-  const metaParts = [
+  const specParts = [
     `${formatQuantity(quantity)} ${item.unit}`,
-    item.preferredStore,
     unitPrice > 0 ? `${formatCurrency(unitPrice)} / ${item.unit}` : null,
-  ].filter(Boolean);
+  ];
 
   return (
     <li
@@ -266,7 +266,7 @@ function ShopItemRow({
             <span className="hoot-shop-name">{item.name}</span>
             {item.isOneTime && <span className="hoot-tag hoot-tag--neutral">One-time</span>}
           </div>
-          <div className="hoot-stream-meta tabular-nums">{metaParts.join(" · ")}</div>
+          <ItemMetaBadges store={item.preferredStore} specs={specParts} />
           <AllergenBadge conflicts={conflicts} />
         </div>
 
@@ -741,12 +741,11 @@ export function ShopView() {
                         <span className={tag.className}>{tag.label}</span>
                         <span className="hoot-stream-name">{entry.item.name}</span>
                       </div>
-                      <div className="hoot-stream-meta">
-                        {entry.aisle} ·{" "}
-                        <span className="tabular-nums">
-                          {formatQuantity(entry.quantity)} {entry.item.unit}
-                        </span>
-                      </div>
+                      <ItemMetaBadges
+                        aisle={entry.aisle}
+                        store={entry.item.preferredStore}
+                        specs={[`${formatQuantity(entry.quantity)} ${entry.item.unit}`]}
+                      />
                     </div>
                     <button
                       type="button"
@@ -817,10 +816,13 @@ export function ShopView() {
                             {candidate.item.name}
                           </span>
                         </div>
-                        <div className="hoot-stream-meta">
-                          {candidate.aisle} · Due{" "}
-                          {formatShortDate(candidate.prediction.predictedDate, refYear)}
-                        </div>
+                        <ItemMetaBadges
+                          aisle={candidate.aisle}
+                          store={candidate.item.preferredStore}
+                          specs={[
+                            `Due ${formatShortDate(candidate.prediction.predictedDate, refYear)}`,
+                          ]}
+                        />
                         <AllergenBadge conflicts={conflicts} />
                       </div>
                       <button
