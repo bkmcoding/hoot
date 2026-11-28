@@ -112,6 +112,8 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
   const winEndPct = toPct(windowEnd.getTime());
   const predPct = toPct(predictedDate.getTime());
   const todayPct = toPct(today.getTime());
+  const todayAlign =
+    todayPct <= 14 ? "left" : todayPct >= 86 ? "right" : "center";
 
   const recentIntervals = prediction.intervals.slice(-4);
 
@@ -151,6 +153,7 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
 
           <div
             className="hoot-rhythm-today"
+            data-align={todayAlign}
             style={{ left: `${todayPct}%` }}
             title={`Today: ${formatTrackDate(toISODate(today), refYear)}`}
           >

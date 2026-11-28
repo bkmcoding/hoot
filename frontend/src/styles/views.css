@@ -727,7 +727,6 @@
 }
 
 .hoot-shop-check-hit {
-  grid-area: check;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -735,6 +734,10 @@
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   cursor: pointer;
+}
+
+.hoot-shop-row-main .hoot-shop-check-hit {
+  grid-area: check;
 }
 
 .hoot-shop-checkbox {
@@ -1333,6 +1336,17 @@
   font-weight: 600;
   line-height: 1.15;
   white-space: nowrap;
+}
+
+.hoot-rhythm-today[data-align="left"] .hoot-rhythm-today-label {
+  left: 0;
+  transform: none;
+}
+
+.hoot-rhythm-today[data-align="right"] .hoot-rhythm-today-label {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 .hoot-rhythm-dot {
