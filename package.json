@@ -1,5 +1,6 @@
 {
   "name": "hoot",
+  "version": "2.0.0-m1",
   "private": true,
   "type": "module",
   "scripts": {
