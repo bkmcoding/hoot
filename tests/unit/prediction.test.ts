@@ -323,7 +323,7 @@ describe("depletionFor and horizonPositionFor", () => {
     expect(midDep).not.toBeNull();
     expect(midDep?.percentRemaining).toBe(50);
     expect(midDep?.urgencyPercent).toBe(50);
-    expect(midDep?.phrase).toBe("50% left · 5d left");
+    expect(midDep?.phrase).toBe("5d left");
 
     const dueRef = parseDate("2026-11-20");
     const duePred = clientPredictionProvider.predictItem(item, baseConfig, dueRef);
@@ -337,7 +337,7 @@ describe("depletionFor and horizonPositionFor", () => {
     const lateDep = depletionFor(item, latePred, lateRef);
     expect(lateDep?.percentRemaining).toBe(0);
     expect(lateDep?.urgencyPercent).toBe(100);
-    expect(lateDep?.phrase).toBe("0% left · 3d overdue");
+    expect(lateDep?.phrase).toBe("3d overdue");
   });
 
   it("returns null depletion for paused and one-time items", () => {

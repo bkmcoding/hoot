@@ -287,7 +287,7 @@ export function PantryView() {
                         <div className="hoot-stream-meta tabular-nums">{metaParts.join(" · ")}</div>
                         <AllergenBadge conflicts={conflicts} />
                       </button>
-                      <DueBar depletion={depletion} showLabel />
+                      <DueBar depletion={depletion} />
                     </div>
 
                     <div className="hoot-stream-timing tabular-nums">

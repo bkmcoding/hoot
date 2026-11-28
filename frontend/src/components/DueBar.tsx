@@ -29,9 +29,6 @@ export function DueBar({
 
   const showNeedle =
     depletion.urgencyPercent > 2 && depletion.urgencyPercent < 98;
-  const labelText = compact
-    ? `${depletion.percentRemaining}% left`
-    : depletion.phrase;
 
   return (
     <div
@@ -66,7 +63,7 @@ export function DueBar({
         )}
       </div>
       {showLabel && (
-        <span className="hoot-due-label tabular-nums">{labelText}</span>
+        <span className="hoot-due-label tabular-nums">{depletion.phrase}</span>
       )}
     </div>
   );

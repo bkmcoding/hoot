@@ -498,7 +498,7 @@ export function depletionFor(
       percentRemaining: 0,
       urgencyPercent: 100,
       zone: prediction.zone,
-      phrase: `0% left · ${overdueDays}d overdue`,
+      phrase: `${overdueDays}d overdue`,
       cycleTotalDays,
       daysRemaining,
     };
@@ -510,7 +510,7 @@ export function depletionFor(
   const phrase =
     daysRemaining === 0
       ? "Due today"
-      : `${percentRemaining}% left · ${daysRemaining}d left`;
+      : `${daysRemaining}d left`;
 
   return {
     percentRemaining,
