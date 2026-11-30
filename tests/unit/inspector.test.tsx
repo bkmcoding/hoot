@@ -76,7 +76,9 @@ describe("ItemInspector & RhythmTrack", () => {
     );
 
     const milkRow = screen.getByTestId("catalog-row-item-whole-milk");
-    fireEvent.click(within(milkRow).getByText("Whole Milk"));
+    fireEvent.click(
+      within(milkRow).getByRole("button", { name: /inspect whole milk/i })
+    );
 
     const inspector = screen.getByTestId("item-inspector");
     expect(within(inspector).getByRole("heading", { name: "Whole Milk" })).toBeInTheDocument();
@@ -132,7 +134,9 @@ describe("ItemInspector & RhythmTrack", () => {
     );
 
     const sourdoughRow = screen.getByTestId("catalog-row-item-sourdough-loaf");
-    fireEvent.click(within(sourdoughRow).getByText("Sourdough Loaf"));
+    fireEvent.click(
+      within(sourdoughRow).getByRole("button", { name: /inspect sourdough loaf/i })
+    );
 
     const inspector = screen.getByTestId("item-inspector");
 
@@ -154,6 +158,13 @@ describe("ItemInspector & RhythmTrack", () => {
     expect(within(inspector).getByTestId("inspector-metrics-strip")).toHaveTextContent(
       "$6.25"
     );
+    expect(
+      (
+        within(screen.getByTestId("catalog-row-item-sourdough-loaf")).getByLabelText(
+          /est\. price for sourdough loaf/i
+        ) as HTMLInputElement
+      ).value
+    ).toBe("6.25");
 
     // Advanced Mode controls: scalesWithHousehold, customCycleDays, pause
     const scalesCheckbox = within(inspector).getByLabelText(
@@ -213,7 +224,11 @@ describe("ItemInspector & RhythmTrack", () => {
 
     // Select Roasted Almond Butter (has full ProductProfile + Tree nuts allergen)
     const almondRow = screen.getByTestId("catalog-row-item-almond-butter");
-    fireEvent.click(within(almondRow).getByText("Roasted Almond Butter"));
+    fireEvent.click(
+      within(almondRow).getByRole("button", {
+        name: /inspect roasted almond butter/i,
+      })
+    );
 
     const inspector = screen.getByTestId("item-inspector");
     fireEvent.click(
@@ -240,7 +255,9 @@ describe("ItemInspector & RhythmTrack", () => {
 
     // Now select Liquid Dish Soap (no productProfile / no nutrition data -> clean dashes)
     const soapRow = screen.getByTestId("catalog-row-item-dish-soap");
-    fireEvent.click(within(soapRow).getByText("Liquid Dish Soap"));
+    fireEvent.click(
+      within(soapRow).getByRole("button", { name: /inspect liquid dish soap/i })
+    );
 
     const soapInspector = screen.getByTestId("item-inspector");
     fireEvent.click(
@@ -311,8 +328,9 @@ describe("CatalogView & TodayView Split Inspector", () => {
 
     // Select item and then use Back button to clear selectedItemId
     fireEvent.click(
-      within(screen.getByTestId("catalog-row-item-coffee-beans")).getByText(
-        "Whole Bean Espresso Coffee"
+      within(screen.getByTestId("catalog-row-item-coffee-beans")).getByRole(
+        "button",
+        { name: /inspect whole bean espresso coffee/i }
       )
     );
     expect(screen.getByTestId("harness-selected-id").textContent).toBe(

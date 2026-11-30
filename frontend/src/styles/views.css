@@ -1096,23 +1096,270 @@
   flex-direction: column;
 }
 
-/* Pantry Catalog */
-.hoot-pantry {
+/* Catalog Spreadsheet Table & Drawer */
+.hoot-catalog {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
 }
 
-.hoot-pantry-toolbar {
+.hoot-catalog-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
+.hoot-catalog-select-wrap,
 .hoot-pantry-select-wrap {
-  flex: 0 1 200px;
-  min-width: 150px;
+  flex: 0 1 172px;
+  min-width: 140px;
+}
+
+.hoot-catalog-table-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.hoot-catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.hoot-col-item {
+  width: 21%;
+}
+
+.hoot-col-aisle {
+  width: 11%;
+}
+
+.hoot-col-store {
+  width: 12%;
+}
+
+.hoot-col-pack {
+  width: 11%;
+}
+
+.hoot-col-price {
+  width: 8%;
+}
+
+.hoot-col-cycle {
+  width: 7%;
+}
+
+.hoot-col-member {
+  width: 10%;
+}
+
+.hoot-col-flags {
+  width: 9%;
+}
+
+.hoot-col-actions {
+  width: 11%;
+}
+
+.hoot-catalog-table thead th {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-align: left;
+  letter-spacing: 0.01em;
+}
+
+.hoot-catalog-row {
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hoot-catalog-row.is-selected {
+  background-color: var(--sage-pale);
+}
+
+.hoot-catalog-cell {
+  padding: var(--space-2) var(--space-1);
+  vertical-align: top;
+  min-width: 0;
+}
+
+.hoot-cell-label {
+  display: none;
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.hoot-cell-input,
+.hoot-cell-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 0.8125rem;
+}
+
+.hoot-cell-name-input {
+  font-weight: 600;
+}
+
+.hoot-catalog-submeta {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.hoot-catalog-pack-group {
+  display: grid;
+  grid-template-columns: minmax(42px, 0.7fr) minmax(0, 1.3fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.hoot-catalog-onetime {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.hoot-catalog-flags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hoot-catalog-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.hoot-catalog-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--sage);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.hoot-catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.hoot-catalog-btn {
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: 0.75rem;
+}
+
+.hoot-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background-color: var(--overlay-backdrop);
+}
+
+.hoot-catalog-drawer {
+  width: min(460px, 100vw);
+  max-width: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5);
+  background-color: var(--bg-paper);
+  border-left: 1px solid var(--border-strong);
+}
+
+.hoot-catalog-drawer .hoot-inspector-topbar {
+  display: flex;
+}
+
+@media (max-width: 1079px) {
+  .hoot-catalog-table,
+  .hoot-catalog-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .hoot-catalog-table thead {
+    display: none;
+  }
+
+  .hoot-catalog-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    background-color: var(--bg-quiet);
+  }
+
+  .hoot-catalog-cell {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  .hoot-cell-item,
+  .hoot-cell-actions {
+    grid-column: 1 / -1;
+  }
+
+  .hoot-cell-label {
+    display: block;
+  }
+
+  .hoot-catalog-flags {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    min-height: 34px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 599px) {
+  .hoot-catalog-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hoot-cell-input,
+  .hoot-cell-select,
+  .hoot-catalog-btn,
+  .hoot-catalog-check {
+    min-height: var(--touch-target);
+  }
+
+  .hoot-catalog-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hoot-catalog-drawer {
+    width: 100vw;
+    border-left: 0;
+    padding: var(--space-3);
+  }
 }
 
 /* Item Inspector & RhythmTrack */
