@@ -16,6 +16,11 @@ export const DEFAULT_AISLE_ORDER: readonly string[] = [
 
 export function createDefaultHousehold(): HouseholdConfig {
   return {
+    members: [
+      { id: "member-alex", name: "Alex", role: "adult" },
+      { id: "member-sam", name: "Sam", role: "adult" },
+      { id: "member-maya", name: "Maya", role: "child" },
+    ],
     adults: 2,
     children: 1,
     leadTimeBufferDays: 2,
@@ -544,6 +549,7 @@ export function createSeedItems(referenceDate: Date = new Date()): Item[] {
       baselineDays: 16,
       scalesWithHousehold: true,
       preferredStore: "Greenleaf Co-op",
+      assignedToMemberId: "member-maya",
       lastPrice: 5.99,
       purchases: [
         makePurchase("granola", 1, refDay, -35, 1, { price: 5.79, store: "Greenleaf Co-op" }),
@@ -582,6 +588,7 @@ export function createSeedItems(referenceDate: Date = new Date()): Item[] {
       scalesWithHousehold: false,
       isPaused: true,
       preferredStore: "Greenleaf Co-op",
+      assignedToMemberId: "member-alex",
       lastPrice: 18.0,
       notes: "Paused while finishing loose-leaf green tea.",
       purchases: [

@@ -90,6 +90,7 @@ function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
       : fallback.recencyWeight;
 
   return {
+    members: fallback.members,
     adults,
     children,
     leadTimeBufferDays,

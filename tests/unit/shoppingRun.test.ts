@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseDate } from "../../frontend/src/domain/prediction";
 import {
+  deriveLatestPurchaseUnitPrice,
+  resolveTypicalPrice,
+} from "../../frontend/src/domain/pricing";
+import {
   buildPullInCandidates,
   buildShopRoster,
   buildSkippedShopItems,
@@ -20,6 +24,10 @@ import type {
 } from "../../frontend/src/domain/types";
 
 const baseConfig: HouseholdConfig = {
+  members: [
+    { id: "m1", name: "Alex", role: "adult" },
+    { id: "m2", name: "Sam", role: "adult" },
+  ],
   adults: 2,
   children: 0,
   leadTimeBufferDays: 2,
@@ -438,5 +446,39 @@ describe("shoppingRun staged in-cart engine", () => {
     expect(forecast[1].estimatedSpend).toBe(4.0);
     expect(forecast[2].items.map((e) => e.item.id)).toEqual(["item-oil"]);
     expect(forecast[2].estimatedSpend).toBe(16.0);
+  });
+
+  it("prefers explicit lastPrice and falls back to latest non-outlier purchase price across shoppingRun", () => {
+    const ref = parseDate("2026-11-20");
+    const explicitItem = makeItem({
+      id: "item-explicit",
+      lastPrice: 5.25,
+      purchases: [{ id: "p1", date: "2026-11-10", quantity: 1, price: 4.5 }],
+    });
+    expect(resolveTypicalPrice(explicitItem)).toBe(5.25);
+
+    const clearedItem = makeItem({
+      id: "item-cleared",
+      lastPrice: undefined,
+      baselineDays: 7,
+      purchases: [
+        { id: "p1", date: "2026-11-05", quantity: 2, price: 9.0 }, // $4.50/unit
+        { id: "p2", date: "2026-11-12", quantity: 1, price: 18.0, isOutlier: true },
+      ],
+    });
+    expect(deriveLatestPurchaseUnitPrice(clearedItem.purchases)).toBe(4.5);
+    expect(resolveTypicalPrice(clearedItem)).toBe(4.5);
+
+    const roster = buildShopRoster(
+      [clearedItem],
+      baseConfig,
+      createEmptyInCartSession(),
+      null,
+      ref
+    );
+    expect(roster[0].items[0].unitPrice).toBe(4.5);
+
+    const forecast = buildWeeklyForecast([clearedItem], baseConfig, ref);
+    expect(forecast[0].estimatedSpend).toBe(4.5);
   });
 });

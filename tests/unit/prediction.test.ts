@@ -11,6 +11,7 @@ import {
 import type { HouseholdConfig, Item } from "../../frontend/src/domain/types";
 
 const baseConfig: HouseholdConfig = {
+  members: [{ id: "m1", name: "Alex", role: "adult" }],
   adults: 1,
   children: 0,
   leadTimeBufferDays: 2,

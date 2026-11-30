@@ -64,13 +64,23 @@ export interface Item {
   purchases: Purchase[];
   lastPrice?: number;
   preferredStore?: string;
+  assignedToMemberId?: string | null;
   notes?: string;
   productProfile?: ProductProfile;
   createdAt?: string;
   updatedAt?: string;
 }
 
+export type MemberRole = "adult" | "child";
+
+export interface HouseholdMember {
+  id: string;
+  name: string;
+  role: MemberRole;
+}
+
 export interface HouseholdConfig {
+  members: HouseholdMember[];
   adults: number;
   children: number;
   leadTimeBufferDays: number;

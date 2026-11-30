@@ -4,6 +4,7 @@ import {
   startOfDay,
   toISODate,
 } from "./prediction";
+import { resolveTypicalPrice } from "./pricing";
 import type {
   HouseholdConfig,
   InCartEntry,
@@ -286,7 +287,7 @@ function classifyRosterItems(
     const unitPrice =
       entry?.unitPrice !== undefined
         ? sanitizePrice(entry.unitPrice, 0)
-        : sanitizePrice(item.lastPrice, 0);
+        : resolveTypicalPrice(item) ?? 0;
 
     const inclusionReason: ShopInclusionReason = isPulledIn && !isDue
       ? "pulled_in"
@@ -450,11 +451,12 @@ export function commitShopRun(
       sanitizeQuantity(item.standardPackUnits, 1)
     );
     const hasExplicitUnitPrice = entry.unitPrice !== undefined;
+    const fallbackTypical = resolveTypicalPrice(item);
     const unitPrice = hasExplicitUnitPrice
       ? sanitizePrice(entry.unitPrice, 0)
-      : sanitizePrice(item.lastPrice, 0);
+      : fallbackTypical ?? 0;
     const lineTotal = roundCurrency(quantity * unitPrice);
-    const hasKnownPrice = hasExplicitUnitPrice || item.lastPrice !== undefined;
+    const hasKnownPrice = hasExplicitUnitPrice || fallbackTypical !== undefined;
 
     const newPurchase: Purchase = {
       id: `pur-${item.id}-${refIso}-${item.purchases.length + 1}`,
@@ -525,7 +527,7 @@ export function buildWeeklyForecast(
         ? 0
         : Math.min(weekCount - 1, Math.floor(prediction.daysRemaining / 7));
 
-    const estimatedSpend = sanitizePrice(item.lastPrice, 0);
+    const estimatedSpend = resolveTypicalPrice(item) ?? 0;
     const store = item.preferredStore?.trim() || "Any store";
     const entry: ForecastEntry = {
       item,
