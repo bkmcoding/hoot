@@ -83,7 +83,7 @@ Actively reject these template tropes in every component and CSS rule:
 
 - **Layout Breakpoints:**
   - `< 768px` (verified at `320px` and `390px`): Phone header + 4-tab bottom navigation + push detail views.
-  - `>= 768px` (verified at `980px` and `1440px`): Desktop left navigation rail + Persistent Split Inspector (`Today`, `Pantry`) + `Planning` workbench.
+  - `>= 768px` (verified at `980px` and `1440px`): Desktop left navigation rail + Persistent Split Inspector (`Today`), Catalog table + slide-over drawer (`Catalog`), and `Planning` workbench.
 - **Accessibility:**
   - WCAG 2.1 AA contrast (`>= 4.5:1`) for all readable text, including muted labels and semantic tags.
   - Full keyboard navigation, visible focus rings, semantic landmarks/headings, and `>= 44px` comfortable touch targets on phone controls.

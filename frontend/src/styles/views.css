@@ -116,7 +116,8 @@
 }
 
 /* Inputs */
-.hoot-input {
+.hoot-input,
+.hoot-select {
   width: 100%;
   min-width: 0;
   min-height: var(--touch-target);
@@ -128,7 +129,8 @@
   font-size: 0.9375rem;
 }
 
-.hoot-input:disabled {
+.hoot-input:disabled,
+.hoot-select:disabled {
   background-color: var(--bg-quiet);
   color: var(--ink-faint);
 }
@@ -1070,7 +1072,7 @@
   white-space: nowrap;
 }
 
-/* Split Inspector Layout (Today & Pantry) */
+/* Split Inspector Layout (Today) */
 .hoot-split-layout {
   display: flex;
   flex-direction: column;
@@ -1111,10 +1113,14 @@
   gap: var(--space-2);
 }
 
+.hoot-catalog-search-wrap {
+  flex: 1 1 280px;
+}
+
 .hoot-catalog-select-wrap,
 .hoot-pantry-select-wrap {
-  flex: 0 1 172px;
-  min-width: 140px;
+  flex: 0 1 168px;
+  min-width: 136px;
 }
 
 .hoot-catalog-table-wrap {
@@ -1129,7 +1135,7 @@
 }
 
 .hoot-col-item {
-  width: 21%;
+  width: 20%;
 }
 
 .hoot-col-aisle {
@@ -1137,7 +1143,7 @@
 }
 
 .hoot-col-store {
-  width: 12%;
+  width: 11%;
 }
 
 .hoot-col-pack {
@@ -1149,7 +1155,7 @@
 }
 
 .hoot-col-cycle {
-  width: 7%;
+  width: 8%;
 }
 
 .hoot-col-member {
@@ -1161,7 +1167,7 @@
 }
 
 .hoot-col-actions {
-  width: 11%;
+  width: 12%;
 }
 
 .hoot-catalog-table thead th {
@@ -1196,8 +1202,8 @@
   color: var(--ink-soft);
 }
 
-.hoot-cell-input,
-.hoot-cell-select {
+.hoot-catalog-cell .hoot-cell-input,
+.hoot-catalog-cell .hoot-cell-select {
   width: 100%;
   min-width: 0;
   min-height: 32px;
@@ -1263,10 +1269,14 @@
   align-items: center;
 }
 
-.hoot-catalog-btn {
+.hoot-catalog-actions .hoot-catalog-btn {
   min-height: 30px;
   padding: 3px 8px;
   font-size: 0.75rem;
+}
+
+.hoot-btn-danger-text {
+  color: var(--urgency-overdue-ink);
 }
 
 .hoot-drawer-backdrop {
@@ -1343,9 +1353,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hoot-cell-input,
-  .hoot-cell-select,
-  .hoot-catalog-btn,
+  .hoot-catalog-cell .hoot-cell-input,
+  .hoot-catalog-cell .hoot-cell-select,
+  .hoot-catalog-actions .hoot-catalog-btn,
   .hoot-catalog-check {
     min-height: var(--touch-target);
   }
@@ -2180,6 +2190,7 @@
   .hoot-btn-ghost,
   .hoot-btn-danger,
   .hoot-input,
+  .hoot-select,
   .hoot-toggle-chip,
   .hoot-tab-btn,
   .hoot-stream-cart-btn,

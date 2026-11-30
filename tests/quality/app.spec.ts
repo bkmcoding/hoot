@@ -175,6 +175,23 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
         page,
         `${viewport.name} -> today-with-inspector`
       );
+
+      await navigateViaShell(page, "Catalog", viewport.isDesktop);
+      await page
+        .getByTestId("catalog-row-item-whole-milk")
+        .getByRole("button", { name: "Inspect Whole Milk" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Inspect catalog item" })
+      ).toBeVisible();
+      await assertCleanLayoutAndA11y(
+        page,
+        `${viewport.name} -> catalog-with-drawer`
+      );
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("dialog", { name: "Inspect catalog item" })
+      ).toBeHidden();
     });
   }
 });
