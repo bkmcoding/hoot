@@ -66,9 +66,12 @@ function TodayItemRow({
   onToggleCart,
 }: TodayRowProps) {
   const { item, pred, conflicts } = entry;
-  const { snoozeItem, upsertItem } = useHootStore();
+  const { household, snoozeItem, upsertItem } = useHootStore();
 
   const depletion = depletionFor(item, pred, referenceDate);
+  const assignedMemberName = item.assignedToMemberId
+    ? household.members.find((m) => m.id === item.assignedToMemberId)?.name
+    : undefined;
 
   return (
     <li
@@ -93,6 +96,7 @@ function TodayItemRow({
           <ItemMetaBadges
             aisle={item.aisle ?? item.category}
             store={item.preferredStore}
+            member={assignedMemberName}
           />
           <AllergenBadge conflicts={conflicts} />
         </button>

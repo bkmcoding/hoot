@@ -89,6 +89,7 @@ export function AddOrScanDialog() {
   const [standardPackUnits, setStandardPackUnits] = useState("1");
   const [baselineDays, setBaselineDays] = useState("14");
   const [preferredStore, setPreferredStore] = useState("");
+  const [assignedToMemberId, setAssignedToMemberId] = useState("");
   const [estimatedPrice, setEstimatedPrice] = useState("");
   const [scalesWithHousehold, setScalesWithHousehold] = useState(true);
   const [isOneTime, setIsOneTime] = useState(false);
@@ -152,6 +153,7 @@ export function AddOrScanDialog() {
     setStandardPackUnits("1");
     setBaselineDays("14");
     setPreferredStore("");
+    setAssignedToMemberId("");
     setEstimatedPrice("");
     setScalesWithHousehold(true);
     setIsOneTime(false);
@@ -306,6 +308,7 @@ export function AddOrScanDialog() {
       isOneTime,
       lastPrice: safePrice,
       preferredStore: preferredStore.trim() || undefined,
+      assignedToMemberId: assignedToMemberId || null,
       productProfile,
     });
 
@@ -677,6 +680,25 @@ export function AddOrScanDialog() {
                     value={estimatedPrice}
                     onChange={(event) => setEstimatedPrice(event.target.value)}
                   />
+                </div>
+
+                <div className="hoot-field">
+                  <label htmlFor="hoot-item-member" className="hoot-label">
+                    Assigned to
+                  </label>
+                  <select
+                    id="hoot-item-member"
+                    className="hoot-select"
+                    value={assignedToMemberId}
+                    onChange={(event) => setAssignedToMemberId(event.target.value)}
+                  >
+                    <option value="">Shared</option>
+                    {household.members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

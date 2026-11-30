@@ -159,6 +159,41 @@ describe("TodayView", () => {
     expect(screen.queryByRole("heading", { name: /on track/i })).toBeNull();
     expect(screen.queryByText(/on track \(0\)/i)).toBeNull();
   });
+
+  it("displays assigned household member chips in TodayView and lets AddOrScanDialog assign items", () => {
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <TodayAndDialogHarness />
+      </HootProvider>
+    );
+
+    const searchInput = screen.getByRole("searchbox", { name: /search today/i });
+    fireEvent.change(searchInput, { target: { value: "granola" } });
+    expect(screen.getByTestId("today-row-item-maple-granola")).toHaveTextContent(
+      /for maya/i
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "open-intake" }));
+    const dialog = screen.getByRole("dialog", { name: /add or scan/i });
+    fireEvent.change(within(dialog).getByLabelText(/^item name/i), {
+      target: { value: "Protein Bars" },
+    });
+    const memberSelect = within(dialog).getByLabelText(/assigned to/i);
+    fireEvent.change(memberSelect, { target: { value: "member-alex" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^add item$/i }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(searchInput, { target: { value: "protein bars" } });
+    expect(screen.getByTestId("item-inspector")).toHaveTextContent(/for alex/i);
+    expect(screen.getAllByText(/for alex/i).length).toBeGreaterThanOrEqual(2);
+
+    const inspectorSelect = within(screen.getByTestId("item-inspector")).getByLabelText(
+      /assigned to/i
+    );
+    fireEvent.change(inspectorSelect, { target: { value: "" } });
+    expect(screen.queryByText(/for alex/i)).toBeNull();
+  });
 });
 
 describe("AddOrScanDialog", () => {

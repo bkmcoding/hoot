@@ -2,24 +2,26 @@ export interface ItemMetaBadgesProps {
   brand?: string;
   aisle?: string;
   store?: string;
+  member?: string;
   specs?: Array<string | null | undefined>;
 }
 
 /**
- * Renders categorized item metadata with distinct boxed tags for aisle and store
- * alongside concise tabular-numeral specifications.
+ * Renders categorized item metadata with distinct boxed tags for aisle, store,
+ * and optional household member assignment alongside concise tabular specs.
  */
 export function ItemMetaBadges({
   brand,
   aisle,
   store,
+  member,
   specs = [],
 }: ItemMetaBadgesProps) {
   const cleanSpecs = specs.filter(
     (entry): entry is string => Boolean(entry && entry.trim())
   );
 
-  if (!brand && !aisle && !store && cleanSpecs.length === 0) {
+  if (!brand && !aisle && !store && !member && cleanSpecs.length === 0) {
     return null;
   }
 
@@ -28,6 +30,11 @@ export function ItemMetaBadges({
       {aisle && (
         <span className="hoot-meta-chip is-aisle" title={`Aisle / category: ${aisle}`}>
           {aisle}
+        </span>
+      )}
+      {member && (
+        <span className="hoot-meta-chip is-member" title={`Assigned to: ${member}`}>
+          For {member}
         </span>
       )}
       {store && (

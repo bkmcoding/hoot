@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { depletionFor, parseDate } from "../domain/prediction";
+import { resolveTypicalPrice } from "../domain/pricing";
 import { getAllergenConflicts } from "../domain/productLookup";
 import type {
   Item,
@@ -153,26 +154,7 @@ function formatModelBasis(pred: PredictionResult, item: Item): string {
   }
 }
 
-export function resolveTypicalPrice(item: Item): number | undefined {
-  const priced = [...item.purchases]
-    .filter(
-      (p) =>
-        !p.isOutlier &&
-        p.price !== undefined &&
-        Number.isFinite(p.price) &&
-        p.price > 0 &&
-        p.quantity > 0
-    )
-    .sort((a, b) => a.date.localeCompare(b.date));
-  if (priced.length > 0) {
-    const latest = priced[priced.length - 1];
-    return Math.round(((latest.price as number) / latest.quantity) * 100) / 100;
-  }
-  if (item.lastPrice !== undefined && Number.isFinite(item.lastPrice)) {
-    return item.lastPrice;
-  }
-  return undefined;
-}
+export { resolveTypicalPrice };
 
 interface PurchaseRowEditorProps {
   purchase: Purchase;
@@ -368,6 +350,13 @@ export function ItemInspector() {
           brand={profile?.brand}
           aisle={selectedItem.aisle ?? selectedItem.category}
           store={selectedItem.preferredStore}
+          member={
+            selectedItem.assignedToMemberId
+              ? household.members.find(
+                  (m) => m.id === selectedItem.assignedToMemberId
+                )?.name
+              : undefined
+          }
           specs={[`${selectedItem.standardPackUnits} ${selectedItem.unit}`]}
         />
       </header>
@@ -621,6 +610,30 @@ export function ItemInspector() {
           <div className="hoot-inspector-section">
             <div className="hoot-group-header">
               <h3 className="hoot-group-title">Tracking &amp; cadence</h3>
+            </div>
+
+            <div className="hoot-field">
+              <label htmlFor="inspector-member" className="hoot-label">
+                Assigned to
+              </label>
+              <select
+                id="inspector-member"
+                className="hoot-select"
+                value={selectedItem.assignedToMemberId ?? ""}
+                onChange={(event) =>
+                  upsertItem({
+                    ...selectedItem,
+                    assignedToMemberId: event.target.value || null,
+                  })
+                }
+              >
+                <option value="">Shared</option>
+                {household.members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {household.advancedMode ? (
