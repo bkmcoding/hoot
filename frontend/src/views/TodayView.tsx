@@ -66,6 +66,7 @@ function TodayItemRow({
   onToggleCart,
 }: TodayRowProps) {
   const { item, pred, conflicts } = entry;
+  const { snoozeItem, upsertItem } = useHootStore();
 
   const depletion = depletionFor(item, pred, referenceDate);
 
@@ -111,23 +112,7 @@ function TodayItemRow({
       <div className="hoot-stream-actions">
         <button
           type="button"
-          className="hoot-btn-ghost"
-          aria-label={`Log purchase for ${item.name}`}
-          onClick={() => onLog(item.id)}
-        >
-          Log
-        </button>
-        <button
-          type="button"
-          className="hoot-btn-ghost"
-          aria-label={`+3d — snooze ${item.name} 3 days`}
-          onClick={() => onSnooze(item.id)}
-        >
-          +3d
-        </button>
-        <button
-          type="button"
-          className={`hoot-btn-ghost${inCart ? " is-active" : ""}`}
+          className={`hoot-stream-cart-btn${inCart ? " is-active" : ""}`}
           aria-pressed={inCart}
           aria-label={
             inCart
@@ -138,6 +123,79 @@ function TodayItemRow({
         >
           {inCart ? "In cart" : "+ Cart"}
         </button>
+        <details className="hoot-row-menu">
+          <summary
+            className="hoot-row-menu-trigger"
+            aria-label={`More actions for ${item.name}`}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="3.5" cy="8" r="1.25" fill="currentColor" />
+              <circle cx="8" cy="8" r="1.25" fill="currentColor" />
+              <circle cx="12.5" cy="8" r="1.25" fill="currentColor" />
+            </svg>
+          </summary>
+          <div className="hoot-row-menu-popover">
+            <span className="hoot-row-menu-group-label">Restock</span>
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              aria-label={`Log purchase for ${item.name}`}
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                onLog(item.id);
+              }}
+            >
+              <span>Log purchase</span>
+              <span className="hoot-row-menu-meta">Today</span>
+            </button>
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                onSelect(item.id);
+              }}
+            >
+              <span>Inspect &amp; edit</span>
+            </button>
+            <div className="hoot-row-menu-divider" aria-hidden="true" />
+            <span className="hoot-row-menu-group-label">Schedule</span>
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              aria-label={`+3d — snooze ${item.name} 3 days`}
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                onSnooze(item.id);
+              }}
+            >
+              <span>Still have some</span>
+              <span className="hoot-row-menu-meta tabular-nums">+3d</span>
+            </button>
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              aria-label={`Snooze ${item.name} 7 days`}
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                snoozeItem(item.id, 7);
+              }}
+            >
+              <span>Push to next week</span>
+              <span className="hoot-row-menu-meta tabular-nums">+7d</span>
+            </button>
+            <button
+              type="button"
+              className="hoot-row-menu-item hoot-row-menu-item--muted"
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                upsertItem({ ...item, isPaused: true });
+              }}
+            >
+              <span>Pause tracking</span>
+            </button>
+          </div>
+        </details>
       </div>
     </li>
   );
