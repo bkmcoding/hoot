@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import { useHootStore } from "../state/useHootStore";
-import type { ConfidenceStrictness } from "../domain/types";
+import type { ConfidenceStrictness, MemberRole } from "../domain/types";
 
 const COMMON_ALLERGENS = [
   "Dairy",
@@ -25,9 +25,14 @@ export function SettingsView() {
     household,
     referenceDate,
     updateSettings,
+    addMember,
+    updateMember,
+    removeMember,
     resetDemo,
   } = useHootStore();
 
+  const [newMemberName, setNewMemberName] = useState("");
+  const [newMemberRole, setNewMemberRole] = useState<MemberRole>("adult");
   const [customAllergen, setCustomAllergen] = useState("");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [dataStatus, setDataStatus] = useState<string | null>(null);
@@ -70,6 +75,14 @@ export function SettingsView() {
         )
       : [...household.restrictedAllergens, allergen];
     updateSettings({ restrictedAllergens: next });
+  };
+
+  const handleAddMember = (event: FormEvent) => {
+    event.preventDefault();
+    const created = addMember(newMemberName, newMemberRole);
+    if (created) {
+      setNewMemberName("");
+    }
   };
 
   const handleAddCustomAllergen = (event: FormEvent) => {
@@ -156,55 +169,104 @@ export function SettingsView() {
               Household profile
             </h2>
             <span className="hoot-group-count tabular-nums">
-              ×{weightedHouseholdSize} scale
+              {household.members.length}{" "}
+              {household.members.length === 1 ? "member" : "members"} · ×
+              {weightedHouseholdSize} scale
             </span>
           </div>
 
+          <div
+            className="hoot-member-list"
+            data-testid="settings-member-list"
+          >
+            {household.members.map((member) => (
+              <div
+                key={member.id}
+                className="hoot-member-row"
+                data-testid={`settings-member-${member.id}`}
+              >
+                <input
+                  type="text"
+                  className="hoot-input"
+                  aria-label={`Member name for ${member.name}`}
+                  defaultValue={member.name}
+                  key={`${member.id}:${member.name}`}
+                  onBlur={(event) => {
+                    const nextName = event.target.value.trim();
+                    if (nextName && nextName !== member.name) {
+                      updateMember(member.id, { name: nextName });
+                    } else if (!nextName) {
+                      event.target.value = member.name;
+                    }
+                  }}
+                />
+                <select
+                  aria-label={`Role for ${member.name}`}
+                  className="hoot-select"
+                  value={member.role}
+                  onChange={(event) =>
+                    updateMember(member.id, {
+                      role: event.target.value as MemberRole,
+                    })
+                  }
+                >
+                  <option value="adult">Adult</option>
+                  <option value="child">Child</option>
+                </select>
+                <button
+                  type="button"
+                  className="hoot-btn-ghost"
+                  aria-label={`Remove ${member.name}`}
+                  onClick={() => removeMember(member.id)}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <form className="hoot-member-add" onSubmit={handleAddMember}>
+            <div className="hoot-field">
+              <label htmlFor="settings-new-member-name" className="hoot-label">
+                New member name
+              </label>
+              <input
+                id="settings-new-member-name"
+                type="text"
+                className="hoot-input"
+                placeholder="e.g. Jordan"
+                value={newMemberName}
+                onChange={(event) => setNewMemberName(event.target.value)}
+              />
+            </div>
+
+            <div className="hoot-field">
+              <label htmlFor="settings-new-member-role" className="hoot-label">
+                New member role
+              </label>
+              <select
+                id="settings-new-member-role"
+                className="hoot-select"
+                value={newMemberRole}
+                onChange={(event) =>
+                  setNewMemberRole(event.target.value as MemberRole)
+                }
+              >
+                <option value="adult">Adult</option>
+                <option value="child">Child</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="hoot-btn-outline"
+              disabled={!newMemberName.trim()}
+            >
+              Add member
+            </button>
+          </form>
+
           <div className="hoot-settings-grid">
-            <div className="hoot-field">
-              <label htmlFor="settings-adults" className="hoot-label">
-                Adults
-              </label>
-              <input
-                id="settings-adults"
-                type="number"
-                min={0}
-                max={20}
-                step={1}
-                inputMode="numeric"
-                className="hoot-input tabular-nums"
-                value={household.adults}
-                onChange={(event) => {
-                  const parsed = Number(event.target.value);
-                  if (Number.isFinite(parsed) && parsed >= 0) {
-                    updateSettings({ adults: Math.min(20, Math.round(parsed)) });
-                  }
-                }}
-              />
-            </div>
-
-            <div className="hoot-field">
-              <label htmlFor="settings-children" className="hoot-label">
-                Children
-              </label>
-              <input
-                id="settings-children"
-                type="number"
-                min={0}
-                max={20}
-                step={1}
-                inputMode="numeric"
-                className="hoot-input tabular-nums"
-                value={household.children}
-                onChange={(event) => {
-                  const parsed = Number(event.target.value);
-                  if (Number.isFinite(parsed) && parsed >= 0) {
-                    updateSettings({ children: Math.min(20, Math.round(parsed)) });
-                  }
-                }}
-              />
-            </div>
-
             <div className="hoot-field">
               <label htmlFor="settings-lead-buffer" className="hoot-label">
                 Lead-time buffer (days)

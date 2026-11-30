@@ -126,15 +126,33 @@ describe("PlanningView & SettingsView", () => {
     );
     expect(initialCycle).toBeGreaterThan(0);
 
-    // Increase adults from 2 to 4 -> cold-start Wild Frozen Blueberries cycleDays shrinks live
-    const adultsInput = screen.getByLabelText(/adults/i) as HTMLInputElement;
-    fireEvent.change(adultsInput, { target: { value: "4" } });
+    // Add two adult members (Alex, Sam already seeded -> 2 to 4) -> Wild Frozen Blueberries cycleDays shrinks live
+    const memberNameInput = screen.getByLabelText(/new member name/i) as HTMLInputElement;
+    const memberRoleSelect = screen.getByLabelText(/new member role/i) as HTMLSelectElement;
+    const addMemberBtn = screen.getByRole("button", { name: /add member/i });
+
+    fireEvent.change(memberNameInput, { target: { value: "Jordan" } });
+    fireEvent.change(memberRoleSelect, { target: { value: "adult" } });
+    fireEvent.click(addMemberBtn);
+
+    fireEvent.change(memberNameInput, { target: { value: "Taylor" } });
+    fireEvent.click(addMemberBtn);
+
     expect(screen.getByTestId("harness-adults").textContent).toBe("4");
 
     const updatedCycle = Number(
       screen.getByTestId("harness-blueberries-cycle").textContent
     );
     expect(updatedCycle).toBeLessThan(initialCycle);
+
+    // Switch a member's role to Child and remove Taylor -> live headcounts update cleanly
+    const jordanRoleSelect = screen.getByLabelText(/role for jordan/i) as HTMLSelectElement;
+    fireEvent.change(jordanRoleSelect, { target: { value: "child" } });
+    expect(screen.getByTestId("harness-adults").textContent).toBe("3");
+    expect(screen.getByTestId("harness-children").textContent).toBe("2");
+
+    fireEvent.click(screen.getByRole("button", { name: /remove taylor/i }));
+    expect(screen.getByTestId("harness-adults").textContent).toBe("2");
 
     // Toggle Dairy allergen flag -> live conflict count updates and TodayView shows allergen badge on Whole Milk
     const dairyCheckbox = screen.getByRole("checkbox", { name: /^dairy$/i });

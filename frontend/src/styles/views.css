@@ -2230,6 +2230,26 @@
   line-height: 1.45;
 }
 
+.hoot-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hoot-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.hoot-member-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
 .hoot-allergen-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -2342,6 +2362,17 @@
 @media (max-width: 600px) {
   .hoot-settings-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hoot-member-row,
+  .hoot-member-add {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .hoot-member-row .hoot-btn-ghost,
+  .hoot-member-add .hoot-btn-outline {
+    min-height: var(--touch-target);
   }
 }
 
