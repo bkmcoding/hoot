@@ -24,6 +24,11 @@ body {
   overflow-x: clip;
 }
 
+::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+
 h1,
 h2,
 h3,
@@ -77,4 +82,18 @@ a {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+  }
+
+  .hoot-due-fill,
+  .hoot-horizon-seg,
+  .hoot-switch-thumb {
+    transition: none;
+  }
 }
