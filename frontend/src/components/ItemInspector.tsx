@@ -380,22 +380,47 @@ export function ItemInspector() {
         >
           Log purchase
         </button>
-        <button
-          type="button"
-          className="hoot-btn-outline"
-          disabled={Boolean(selectedItem.isPaused)}
-          onClick={() => snoozeItem(selectedItem.id, 3)}
-        >
-          Snooze +3d
-        </button>
-        <button
-          type="button"
-          className={`hoot-btn-ghost${inCart ? " is-active" : ""}`}
-          aria-pressed={inCart}
-          onClick={() => toggleCart(selectedItem.id)}
-        >
-          {inCart ? "In cart" : "+ Cart"}
-        </button>
+        <details className="hoot-inspector-menu">
+          <summary
+            className="hoot-inspector-menu-trigger"
+            aria-label="More item actions"
+          >
+            <span>Actions</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path
+                d="M3 4.5L6 7.5L9 4.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </summary>
+          <div className="hoot-row-menu-popover hoot-inspector-menu-popover">
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              aria-pressed={inCart}
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                toggleCart(selectedItem.id);
+              }}
+            >
+              <span>{inCart ? "Remove from cart" : "Add to Shop cart"}</span>
+            </button>
+            <button
+              type="button"
+              className="hoot-row-menu-item"
+              disabled={Boolean(selectedItem.isPaused)}
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                snoozeItem(selectedItem.id, 3);
+              }}
+            >
+              <span>Snooze +3d</span>
+            </button>
+          </div>
+        </details>
       </div>
 
       <div className="hoot-tablist" role="tablist" aria-label="Inspector sections">
