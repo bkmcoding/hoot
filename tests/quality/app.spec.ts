@@ -12,7 +12,7 @@ const VIEWPORTS = [
 const DESKTOP_ROUTES = [
   { route: "today", label: "Today", heading: "Today" },
   { route: "shop", label: "Shop", heading: "Shop" },
-  { route: "pantry", label: "Pantry", heading: "Pantry" },
+  { route: "catalog", label: "Catalog", heading: "Catalog" },
   { route: "planning", label: "Planning", heading: "Planning" },
   { route: "settings", label: "Settings", heading: "Settings" },
 ] as const;
@@ -20,7 +20,7 @@ const DESKTOP_ROUTES = [
 const MOBILE_ROUTES = [
   { route: "today", label: "Today", heading: "Today" },
   { route: "shop", label: "Shop", heading: "Shop" },
-  { route: "pantry", label: "Pantry", heading: "Pantry" },
+  { route: "catalog", label: "Catalog", heading: "Catalog" },
   { route: "settings", label: "Settings", heading: "Settings" },
 ] as const;
 

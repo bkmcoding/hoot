@@ -69,7 +69,7 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
     expect(updatedSummary).not.toBe(initialSummary);
   });
 
-  test("tablet push-detail shows Back button at 768x1024 and Pantry displays due bars", async ({
+  test("tablet push-detail shows Back button at 768x1024 and Catalog opens drawer", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -90,11 +90,53 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
 
     await page
       .getByRole("navigation", { name: "Primary" })
-      .getByRole("button", { name: /^Pantry/ })
+      .getByRole("button", { name: /^Catalog/ })
       .click();
     await expect(
-      page.getByTestId("pantry-row-item-whole-milk").getByRole("meter")
+      page.getByRole("heading", { level: 1, name: "Catalog" })
     ).toBeVisible();
+    const catalogMilkRow = page.getByTestId("catalog-row-item-whole-milk");
+    await expect(catalogMilkRow).toBeVisible();
+    await catalogMilkRow
+      .getByRole("button", { name: "Inspect Whole Milk" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Inspect catalog item" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("dialog", { name: "Inspect catalog item" })
+    ).toBeHidden();
+  });
+
+  test("Catalog desktop table edits Price and Member inline and syncs into Inspect drawer", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/#/pantry");
+
+    // Legacy #/pantry hash redirects cleanly to Catalog
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Catalog" })
+    ).toBeVisible();
+
+    const milkRow = page.getByTestId("catalog-row-item-whole-milk");
+    const priceInput = milkRow.getByLabel("Est. price for Whole Milk");
+    await priceInput.fill("5.49");
+    await priceInput.press("Enter");
+
+    await milkRow.getByLabel("Member for Whole Milk").selectOption("member-alex");
+
+    await milkRow.getByRole("button", { name: "Inspect Whole Milk" }).click();
+    const inspector = page.getByTestId("item-inspector");
+    await expect(inspector).toBeVisible();
+    await expect(inspector).toContainText("For Alex");
+    await expect(
+      inspector.getByTestId("inspector-metrics-strip")
+    ).toContainText("$5.49");
+
+    await page.keyboard.press("Escape");
+    await expect(inspector).toBeHidden();
   });
 
   test("mobile item tap pushes detail view with Back button", async ({

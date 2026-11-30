@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Barcode lookup and Settings rules", () => {
-  test("barcode lookup on existing Pantry item offers Quick-log and Open/Add without duplicating", async ({
+  test("barcode lookup on existing Catalog item offers Quick-log and Open/Add without duplicating", async ({
     page,
   }) => {
     await page.goto("/");
@@ -16,7 +16,7 @@ test.describe("Barcode lookup and Settings rules", () => {
       name: "Matched existing item",
     });
     await expect(matchRegion).toBeVisible();
-    await expect(matchRegion).toContainText("Already tracked in Pantry");
+    await expect(matchRegion).toContainText("Already tracked in Catalog");
     await expect(matchRegion).toContainText("Whole Milk");
     await expect(
       matchRegion.getByRole("button", { name: "Quick-log purchase" })
@@ -127,6 +127,14 @@ test.describe("Barcode lookup and Settings rules", () => {
     await page.getByRole("checkbox", { name: "Dairy" }).click();
     await expect(conflictSummary).toContainText("4 tracked items flagged");
     await expect(conflictSummary).toContainText("Whole Milk");
+
+    // Add and remove a household member while still on Settings
+    await page.getByLabel("New member name").fill("Jordan");
+    await page.getByRole("button", { name: "Add member" }).click();
+    const removeJordanBtn = page.getByRole("button", { name: "Remove Jordan" });
+    await expect(removeJordanBtn).toBeVisible();
+    await removeJordanBtn.click();
+    await expect(removeJordanBtn).toBeHidden();
 
     await page
       .locator("nav:visible")
