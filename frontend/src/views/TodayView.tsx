@@ -66,10 +66,6 @@ function TodayItemRow({
   onToggleCart,
 }: TodayRowProps) {
   const { item, pred, conflicts } = entry;
-  const specParts = [
-    `${item.standardPackUnits} ${item.unit}`,
-    pred.cycleDays > 0 && !item.isOneTime ? `${Math.round(pred.cycleDays)}d cycle` : null,
-  ];
 
   const depletion = depletionFor(item, pred, referenceDate);
 
@@ -96,7 +92,6 @@ function TodayItemRow({
           <ItemMetaBadges
             aisle={item.aisle ?? item.category}
             store={item.preferredStore}
-            specs={specParts}
           />
           <AllergenBadge conflicts={conflicts} />
         </button>
