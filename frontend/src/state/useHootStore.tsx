@@ -44,7 +44,7 @@ import {
   saveState,
 } from "./storage";
 
-export type HootRoute = "today" | "shop" | "pantry" | "planning" | "settings";
+export type HootRoute = "today" | "shop" | "catalog" | "planning" | "settings";
 
 export interface ToastState {
   id: string;

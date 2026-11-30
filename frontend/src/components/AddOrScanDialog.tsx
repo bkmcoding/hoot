@@ -268,7 +268,7 @@ export function AddOrScanDialog() {
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setErrorMessage("Enter an item name to add it to your pantry.");
+      setErrorMessage("Enter an item name to add it to your catalog.");
       return;
     }
 
@@ -314,18 +314,18 @@ export function AddOrScanDialog() {
 
     setSelectedItemId(created.id);
     const targetRoute = addDialogPrefill?.targetRoute;
-    if (targetRoute === "today" || targetRoute === "pantry") {
+    if (targetRoute === "today" || targetRoute === "catalog") {
       setActiveRoute(targetRoute);
-    } else if (activeRoute !== "today" && activeRoute !== "pantry") {
-      setActiveRoute("pantry");
+    } else if (activeRoute !== "today" && activeRoute !== "catalog") {
+      setActiveRoute("catalog");
     }
     closeAddDialog();
   };
 
   const handleOpenExisting = (itemId: string) => {
     setSelectedItemId(itemId);
-    if (activeRoute !== "today" && activeRoute !== "pantry") {
-      setActiveRoute("pantry");
+    if (activeRoute !== "today" && activeRoute !== "catalog") {
+      setActiveRoute("catalog");
     }
     closeAddDialog();
   };
@@ -410,7 +410,7 @@ export function AddOrScanDialog() {
             <div className="hoot-existing-match" role="region" aria-label="Matched existing item">
               <div className="hoot-existing-match-head">
                 <span className="hoot-tag hoot-tag--steady">
-                  Already tracked in Pantry
+                  Already tracked in Catalog
                 </span>
                 <span className="hoot-existing-count tabular-nums">
                   {matchedItem.purchases.length} logged purchase

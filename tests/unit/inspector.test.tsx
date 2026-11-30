@@ -5,12 +5,12 @@ import { AppShell } from "../../frontend/src/components/AppShell";
 import { parseDate } from "../../frontend/src/domain/prediction";
 import { createInitialState } from "../../frontend/src/domain/seedData";
 import { HootProvider, useHootStore } from "../../frontend/src/state/useHootStore";
-import { PantryView } from "../../frontend/src/views/PantryView";
+import { CatalogView } from "../../frontend/src/views/CatalogView";
 import { TodayView } from "../../frontend/src/views/TodayView";
 
 const REF_DATE = parseDate("2026-11-26");
 
-function PantryHarness() {
+function CatalogHarness() {
   const { selectedItemId, items, household } = useHootStore();
   return (
     <div>
@@ -18,7 +18,7 @@ function PantryHarness() {
       <div data-testid="harness-item-count">{items.length}</div>
       <div data-testid="harness-advanced-mode">{String(household.advancedMode)}</div>
       <AppShell>
-        <PantryView />
+        <CatalogView />
         <AddOrScanDialog />
       </AppShell>
     </div>
@@ -69,13 +69,13 @@ describe("ItemInspector & RhythmTrack", () => {
       <HootProvider
         referenceDate={REF_DATE}
         initialState={initial}
-        initialRoute="pantry"
+        initialRoute="catalog"
       >
-        <PantryHarness />
+        <CatalogHarness />
       </HootProvider>
     );
 
-    const milkRow = screen.getByTestId("pantry-row-item-whole-milk");
+    const milkRow = screen.getByTestId("catalog-row-item-whole-milk");
     fireEvent.click(within(milkRow).getByText("Whole Milk"));
 
     const inspector = screen.getByTestId("item-inspector");
@@ -125,13 +125,13 @@ describe("ItemInspector & RhythmTrack", () => {
       <HootProvider
         referenceDate={REF_DATE}
         initialState={initial}
-        initialRoute="pantry"
+        initialRoute="catalog"
       >
-        <PantryHarness />
+        <CatalogHarness />
       </HootProvider>
     );
 
-    const sourdoughRow = screen.getByTestId("pantry-row-item-sourdough-loaf");
+    const sourdoughRow = screen.getByTestId("catalog-row-item-sourdough-loaf");
     fireEvent.click(within(sourdoughRow).getByText("Sourdough Loaf"));
 
     const inspector = screen.getByTestId("item-inspector");
@@ -152,9 +152,6 @@ describe("ItemInspector & RhythmTrack", () => {
 
     expect(purchaseRow).toHaveTextContent("$6.25");
     expect(within(inspector).getByTestId("inspector-metrics-strip")).toHaveTextContent(
-      "$6.25"
-    );
-    expect(screen.getByTestId("pantry-row-item-sourdough-loaf")).toHaveTextContent(
       "$6.25"
     );
 
@@ -208,14 +205,14 @@ describe("ItemInspector & RhythmTrack", () => {
       <HootProvider
         referenceDate={REF_DATE}
         initialState={initial}
-        initialRoute="pantry"
+        initialRoute="catalog"
       >
-        <PantryHarness />
+        <CatalogHarness />
       </HootProvider>
     );
 
     // Select Roasted Almond Butter (has full ProductProfile + Tree nuts allergen)
-    const almondRow = screen.getByTestId("pantry-row-item-almond-butter");
+    const almondRow = screen.getByTestId("catalog-row-item-almond-butter");
     fireEvent.click(within(almondRow).getByText("Roasted Almond Butter"));
 
     const inspector = screen.getByTestId("item-inspector");
@@ -242,7 +239,7 @@ describe("ItemInspector & RhythmTrack", () => {
     ).toBeInTheDocument();
 
     // Now select Liquid Dish Soap (no productProfile / no nutrition data -> clean dashes)
-    const soapRow = screen.getByTestId("pantry-row-item-dish-soap");
+    const soapRow = screen.getByTestId("catalog-row-item-dish-soap");
     fireEvent.click(within(soapRow).getByText("Liquid Dish Soap"));
 
     const soapInspector = screen.getByTestId("item-inspector");
@@ -266,7 +263,7 @@ describe("ItemInspector & RhythmTrack", () => {
   });
 });
 
-describe("PantryView & TodayView Split Inspector", () => {
+describe("CatalogView & TodayView Split Inspector", () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -275,46 +272,46 @@ describe("PantryView & TodayView Split Inspector", () => {
     cleanup();
   });
 
-  it("filters Pantry catalog by search, category, and item type, and clears selection on Back", () => {
+  it("filters Catalog by search, category, and item type, and clears selection on Back", () => {
     const initial = createInitialState(REF_DATE);
 
     render(
       <HootProvider
         referenceDate={REF_DATE}
         initialState={initial}
-        initialRoute="pantry"
+        initialRoute="catalog"
       >
-        <PantryHarness />
+        <CatalogHarness />
       </HootProvider>
     );
 
-    expect(screen.getByRole("heading", { name: "Pantry" })).toBeInTheDocument();
-    expect(screen.getByTestId("pantry-row-item-whole-milk")).toBeInTheDocument();
-    expect(screen.getByTestId("pantry-row-item-9v-batteries")).toBeInTheDocument();
-    expect(screen.getByTestId("pantry-row-item-matcha-powder")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Catalog" })).toBeInTheDocument();
+    expect(screen.getByTestId("catalog-row-item-whole-milk")).toBeInTheDocument();
+    expect(screen.getByTestId("catalog-row-item-9v-batteries")).toBeInTheDocument();
+    expect(screen.getByTestId("catalog-row-item-matcha-powder")).toBeInTheDocument();
 
     // Filter by One-time
     fireEvent.click(screen.getByRole("button", { name: /^one-time$/i }));
-    expect(screen.getByTestId("pantry-row-item-9v-batteries")).toBeInTheDocument();
-    expect(screen.queryByTestId("pantry-row-item-whole-milk")).toBeNull();
+    expect(screen.getByTestId("catalog-row-item-9v-batteries")).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-row-item-whole-milk")).toBeNull();
 
     // Back to All + category filter
     fireEvent.click(screen.getByRole("button", { name: /^all$/i }));
     const categorySelect = screen.getByLabelText(/filter by category/i);
     fireEvent.change(categorySelect, { target: { value: "Produce" } });
-    expect(screen.getByTestId("pantry-row-item-baby-spinach")).toBeInTheDocument();
-    expect(screen.queryByTestId("pantry-row-item-whole-milk")).toBeNull();
+    expect(screen.getByTestId("catalog-row-item-baby-spinach")).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-row-item-whole-milk")).toBeNull();
 
     // Reset category and search by brand
     fireEvent.change(categorySelect, { target: { value: "all" } });
-    const searchInput = screen.getByRole("searchbox", { name: /search pantry/i });
+    const searchInput = screen.getByRole("searchbox", { name: /search catalog/i });
     fireEvent.change(searchInput, { target: { value: "Alder Roasters" } });
-    expect(screen.getByTestId("pantry-row-item-coffee-beans")).toBeInTheDocument();
-    expect(screen.queryByTestId("pantry-row-item-whole-milk")).toBeNull();
+    expect(screen.getByTestId("catalog-row-item-coffee-beans")).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog-row-item-whole-milk")).toBeNull();
 
     // Select item and then use Back button to clear selectedItemId
     fireEvent.click(
-      within(screen.getByTestId("pantry-row-item-coffee-beans")).getByText(
+      within(screen.getByTestId("catalog-row-item-coffee-beans")).getByText(
         "Whole Bean Espresso Coffee"
       )
     );

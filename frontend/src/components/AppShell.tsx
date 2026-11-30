@@ -11,7 +11,7 @@ interface NavItem {
 const DESKTOP_NAV: NavItem[] = [
   { id: "today", label: "Today" },
   { id: "shop", label: "Shop" },
-  { id: "pantry", label: "Pantry" },
+  { id: "catalog", label: "Catalog" },
   { id: "planning", label: "Planning" },
   { id: "settings", label: "Settings" },
 ];
@@ -19,7 +19,7 @@ const DESKTOP_NAV: NavItem[] = [
 const MOBILE_NAV: NavItem[] = [
   { id: "today", label: "Today" },
   { id: "shop", label: "Shop" },
-  { id: "pantry", label: "Pantry" },
+  { id: "catalog", label: "Catalog" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -40,11 +40,11 @@ function NavIcon({ route }: { route: HootRoute }) {
           <circle cx="14.25" cy="15.5" r="1" fill="currentColor" />
         </svg>
       );
-    case "pantry":
+    case "catalog":
       return (
         <svg className="hoot-tab-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <rect x="4" y="3.5" width="12" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M4 9.5H16M8 6.5H12M8 12.5H12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <rect x="3.5" y="4" width="13" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M3.5 8H16.5M3.5 12H16.5M8.5 8V16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       );
     case "planning":
@@ -77,11 +77,17 @@ export function AppShell({ children }: AppShellProps) {
     inCartSession,
     activeRoute,
     setActiveRoute,
+    setSelectedItemId,
     openAddDialog,
     toast,
     dismissToast,
     undoLast,
   } = useHootStore();
+
+  const navigateTo = (route: HootRoute) => {
+    setSelectedItemId(null);
+    setActiveRoute(route);
+  };
 
   const { dueCount, stagedCount } = useMemo(() => {
     let due = 0;
@@ -107,7 +113,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="hoot-shell">
       <header className="hoot-mobile-header">
-        <BrandMark size="sm" onClick={() => setActiveRoute("today")} />
+        <BrandMark size="sm" onClick={() => navigateTo("today")} />
         <button
           type="button"
           className="hoot-add-trigger"
@@ -119,7 +125,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <aside className="hoot-rail" aria-label="Workspace navigation">
         <div className="hoot-rail-header">
-          <BrandMark onClick={() => setActiveRoute("today")} />
+          <BrandMark onClick={() => navigateTo("today")} />
         </div>
 
         <button
@@ -140,7 +146,7 @@ export function AppShell({ children }: AppShellProps) {
                 type="button"
                 className="hoot-rail-link"
                 aria-current={isCurrent ? "page" : undefined}
-                onClick={() => setActiveRoute(item.id)}
+                onClick={() => navigateTo(item.id)}
               >
                 <span className="hoot-rail-link-inner">
                   <NavIcon route={item.id} />
@@ -173,7 +179,7 @@ export function AppShell({ children }: AppShellProps) {
               type="button"
               className="hoot-mobile-tab"
               aria-current={isCurrent ? "page" : undefined}
-              onClick={() => setActiveRoute(item.id)}
+              onClick={() => navigateTo(item.id)}
             >
               <NavIcon route={item.id} />
               <span className="hoot-tab-label-row">

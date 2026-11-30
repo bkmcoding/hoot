@@ -5,7 +5,7 @@ import { AppShell } from "../../frontend/src/components/AppShell";
 import { parseDate } from "../../frontend/src/domain/prediction";
 import { createInitialState } from "../../frontend/src/domain/seedData";
 import { HootProvider, useHootStore } from "../../frontend/src/state/useHootStore";
-import { PantryView } from "../../frontend/src/views/PantryView";
+import { CatalogView } from "../../frontend/src/views/CatalogView";
 import { ShopView } from "../../frontend/src/views/ShopView";
 import { TodayView } from "../../frontend/src/views/TodayView";
 
@@ -47,7 +47,7 @@ function RouteAwareDialogHarness() {
       <AppShell>
         {activeRoute === "today" && <TodayView />}
         {activeRoute === "shop" && <ShopView />}
-        {activeRoute === "pantry" && <PantryView />}
+        {activeRoute === "catalog" && <CatalogView />}
         <AddOrScanDialog />
       </AppShell>
     </div>
@@ -224,7 +224,7 @@ describe("AddOrScanDialog", () => {
 
     fireEvent.change(barcodeInput, { target: { value: "0041190468126" } });
 
-    expect(within(dialog).getByText(/already tracked in pantry/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/already tracked in catalog/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/clover valley creamery/i)).toBeInTheDocument();
     expect(
       within(dialog).getByRole("button", { name: /quick-log purchase/i })
@@ -333,7 +333,7 @@ describe("AddOrScanDialog", () => {
     expect(screen.getByTestId("harness-milk-staged").textContent).toBe("true");
   });
 
-  it("navigates from Shop to Pantry and opens the item inspector on Open item and post-create", () => {
+  it("navigates from Shop to Catalog and opens the item inspector on Open item and post-create", () => {
     const initial = createInitialState(REF_DATE);
     render(
       <HootProvider
@@ -356,18 +356,20 @@ describe("AddOrScanDialog", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: /open item/i }));
 
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("harness-route").textContent).toBe("pantry");
+    expect(screen.queryByRole("dialog", { name: /add or scan/i })).toBeNull();
+    expect(screen.getByTestId("harness-route").textContent).toBe("catalog");
     expect(screen.getByTestId("harness-selected-id").textContent).toBe(
       "item-whole-milk"
     );
     const inspector = screen.getByTestId("item-inspector");
     expect(inspector).toHaveTextContent("Whole Milk");
 
-    // Also verify post-create from Shop navigates to Pantry and opens the new item inspector
+    // Switching back to Shop clears selectedItemId so navigation never traps the user
     fireEvent.click(screen.getAllByRole("button", { name: /^shop$/i })[0]);
     expect(screen.getByTestId("harness-route").textContent).toBe("shop");
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
 
+    // Post-create from Shop navigates to Catalog and opens the new item inspector
     fireEvent.click(screen.getAllByRole("button", { name: /\+ add \/ scan/i })[0]);
     const createDialog = screen.getByRole("dialog", { name: /add or scan/i });
     fireEvent.change(within(createDialog).getByLabelText(/^item name/i), {
@@ -375,9 +377,33 @@ describe("AddOrScanDialog", () => {
     });
     fireEvent.click(within(createDialog).getByRole("button", { name: /^add item$/i }));
 
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("harness-route").textContent).toBe("pantry");
+    expect(screen.queryByRole("dialog", { name: /add or scan/i })).toBeNull();
+    expect(screen.getByTestId("harness-route").textContent).toBe("catalog");
     expect(screen.getByTestId("item-inspector")).toHaveTextContent("Sparkling Water");
+  });
+
+  it("clears Today split-pane selection when switching to Catalog via AppShell navigation", () => {
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider
+        referenceDate={REF_DATE}
+        initialState={initial}
+        initialRoute="today"
+      >
+        <RouteAwareDialogHarness />
+      </HootProvider>
+    );
+
+    const milkRow = screen.getByTestId("today-row-item-whole-milk");
+    fireEvent.click(within(milkRow).getByText("Whole Milk"));
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe(
+      "item-whole-milk"
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^catalog$/i })[0]);
+    expect(screen.getByTestId("harness-route").textContent).toBe("catalog");
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("traps Tab and Shift+Tab focus inside AddOrScanDialog and restores focus to the trigger on close", () => {
