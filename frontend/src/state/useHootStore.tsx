@@ -15,6 +15,7 @@ import {
   startOfDay,
   toISODate,
 } from "../domain/prediction";
+import { deriveLatestPurchaseUnitPrice } from "../domain/pricing";
 import {
   commitShopRun,
   createEmptyInCartSession,
@@ -27,13 +28,21 @@ import {
 import type {
   HootState,
   HouseholdConfig,
+  HouseholdMember,
   InCartSession,
   Item,
+  MemberRole,
   PredictionResult,
   Purchase,
   TripBatch,
 } from "../domain/types";
-import { loadState, resetState, saveState } from "./storage";
+import {
+  countMemberRoles,
+  loadState,
+  resetState,
+  sanitizeMembers,
+  saveState,
+} from "./storage";
 
 export type HootRoute = "today" | "shop" | "pantry" | "planning" | "settings";
 
@@ -107,6 +116,12 @@ export interface HootStoreValue {
   deleteTripBatch: (batchId: string) => void;
   setActiveBatch: (batchId: string | null) => void;
   updateSettings: (patch: Partial<HouseholdConfig>) => void;
+  addMember: (name: string, role: MemberRole) => HouseholdMember | null;
+  updateMember: (
+    memberId: string,
+    patch: Partial<Pick<HouseholdMember, "name" | "role">>
+  ) => void;
+  removeMember: (memberId: string) => void;
   upsertItem: (input: UpsertItemInput) => Item;
   deleteItem: (itemId: string) => void;
   toggleOutlierPurchase: (itemId: string, purchaseId: string) => void;
@@ -518,9 +533,50 @@ export function HootProvider({
     [commitState]
   );
 
+  const buildMemberUpdatedState = useCallback(
+    (
+      current: HootState,
+      candidateMembers: HouseholdMember[],
+      restHouseholdPatch?: Partial<HouseholdConfig>
+    ): HootState => {
+      const sanitized = sanitizeMembers(candidateMembers) ?? [];
+      const counts = countMemberRoles(sanitized);
+      const validIds = new Set(sanitized.map((member) => member.id));
+      const nowIso = toISODate(refDate);
+      let itemsChanged = false;
+      const nextItems = current.items.map((item) => {
+        if (item.assignedToMemberId && !validIds.has(item.assignedToMemberId)) {
+          itemsChanged = true;
+          return {
+            ...item,
+            assignedToMemberId: null,
+            updatedAt: nowIso,
+          };
+        }
+        return item;
+      });
+      return {
+        ...current,
+        items: itemsChanged ? nextItems : current.items,
+        household: {
+          ...current.household,
+          ...restHouseholdPatch,
+          members: sanitized,
+          adults: counts.adults,
+          children: counts.children,
+        },
+      };
+    },
+    [refDate]
+  );
+
   const updateSettings = useCallback(
     (patch: Partial<HouseholdConfig>) => {
       const current = stateRef.current;
+      if (patch.members !== undefined) {
+        commitState(buildMemberUpdatedState(current, patch.members, patch));
+        return;
+      }
       commitState({
         ...current,
         household: {
@@ -529,7 +585,60 @@ export function HootProvider({
         },
       });
     },
-    [commitState]
+    [buildMemberUpdatedState, commitState]
+  );
+
+  const addMember = useCallback(
+    (name: string, role: MemberRole): HouseholdMember | null => {
+      const trimmed = name.trim();
+      if (!trimmed) return null;
+      const current = stateRef.current;
+      const created: HouseholdMember = {
+        id: makeId("member"),
+        name: trimmed,
+        role: role === "child" ? "child" : "adult",
+      };
+      commitState(
+        buildMemberUpdatedState(current, [...current.household.members, created])
+      );
+      return created;
+    },
+    [buildMemberUpdatedState, commitState]
+  );
+
+  const updateMember = useCallback(
+    (
+      memberId: string,
+      patch: Partial<Pick<HouseholdMember, "name" | "role">>
+    ) => {
+      const current = stateRef.current;
+      const nextMembers = current.household.members.map((member) => {
+        if (member.id !== memberId) return member;
+        const nextName =
+          patch.name !== undefined ? patch.name.trim() || member.name : member.name;
+        const nextRole = patch.role ?? member.role;
+        return { ...member, name: nextName, role: nextRole };
+      });
+      commitState(buildMemberUpdatedState(current, nextMembers));
+    },
+    [buildMemberUpdatedState, commitState]
+  );
+
+  const removeMember = useCallback(
+    (memberId: string) => {
+      const current = stateRef.current;
+      const target = current.household.members.find((m) => m.id === memberId);
+      if (!target) return;
+      const nextMembers = current.household.members.filter(
+        (member) => member.id !== memberId
+      );
+      commitState(
+        buildMemberUpdatedState(current, nextMembers),
+        `Removed ${target.name}`,
+        true
+      );
+    },
+    [buildMemberUpdatedState, commitState]
   );
 
   const upsertItem = useCallback(
@@ -592,18 +701,32 @@ export function HootProvider({
     [commitState, selectedItemId]
   );
 
+  const syncItemLastPrice = (prevItem: Item, nextPurchases: Purchase[]): number | undefined => {
+    const nextDerived = deriveLatestPurchaseUnitPrice(nextPurchases);
+    if (nextDerived !== undefined) {
+      return nextDerived;
+    }
+    const prevDerived = deriveLatestPurchaseUnitPrice(prevItem.purchases);
+    if (prevDerived !== undefined && prevItem.lastPrice === prevDerived) {
+      return undefined;
+    }
+    return prevItem.lastPrice;
+  };
+
   const toggleOutlierPurchase = useCallback(
     (itemId: string, purchaseId: string) => {
       const current = stateRef.current;
       const nextItems = current.items.map((item) => {
         if (item.id !== itemId) return item;
+        const nextPurchases = item.purchases.map((purchase) =>
+          purchase.id === purchaseId
+            ? { ...purchase, isOutlier: !purchase.isOutlier }
+            : purchase
+        );
         return {
           ...item,
-          purchases: item.purchases.map((purchase) =>
-            purchase.id === purchaseId
-              ? { ...purchase, isOutlier: !purchase.isOutlier }
-              : purchase
-          ),
+          purchases: nextPurchases,
+          lastPrice: syncItemLastPrice(item, nextPurchases),
           updatedAt: toISODate(refDate),
         };
       });
@@ -618,11 +741,19 @@ export function HootProvider({
       const current = stateRef.current;
       const nextItems = current.items.map((item) => {
         if (item.id !== itemId) return item;
+        const nextPurchases = item.purchases.map((purchase) =>
+          purchase.id === purchaseId ? { ...purchase, ...patch } : purchase
+        );
+        const touchesPrice =
+          patch.price !== undefined ||
+          patch.quantity !== undefined ||
+          patch.isOutlier !== undefined;
         return {
           ...item,
-          purchases: item.purchases.map((purchase) =>
-            purchase.id === purchaseId ? { ...purchase, ...patch } : purchase
-          ),
+          purchases: nextPurchases,
+          lastPrice: touchesPrice
+            ? syncItemLastPrice(item, nextPurchases)
+            : item.lastPrice,
           updatedAt: toISODate(refDate),
         };
       });
@@ -686,6 +817,9 @@ export function HootProvider({
       deleteTripBatch,
       setActiveBatch,
       updateSettings,
+      addMember,
+      updateMember,
+      removeMember,
       upsertItem,
       deleteItem,
       toggleOutlierPurchase,
@@ -718,6 +852,9 @@ export function HootProvider({
       deleteTripBatch,
       setActiveBatch,
       updateSettings,
+      addMember,
+      updateMember,
+      removeMember,
       upsertItem,
       deleteItem,
       toggleOutlierPurchase,

@@ -269,6 +269,100 @@ describe("useHootStore & HootProvider", () => {
     expect(screen.getByTestId("toast-message").textContent).toBe("");
     expect(screen.getByTestId("milk-snoozed").textContent).toBe("2026-11-29");
   });
+
+  it("manages household members, syncs headcounts, clears member assignments on delete, and syncs outlier prices", () => {
+    function MemberAndPriceHarness() {
+      const store = useHootStore();
+      const matcha = store.items.find((item) => item.id === "item-matcha-powder");
+      const milk = store.items.find((item) => item.id === "item-whole-milk");
+      const latestMilkPurchase = milk?.purchases[milk.purchases.length - 1];
+      return (
+        <div>
+          <span data-testid="member-count">{store.household.members.length}</span>
+          <span data-testid="adults-count">{store.household.adults}</span>
+          <span data-testid="children-count">{store.household.children}</span>
+          <span data-testid="matcha-owner">{matcha?.assignedToMemberId ?? "shared"}</span>
+          <span data-testid="milk-last-price">{String(milk?.lastPrice ?? "")}</span>
+          <button
+            type="button"
+            onClick={() => store.addMember("Jordan", "adult")}
+          >
+            add-jordan
+          </button>
+          <button
+            type="button"
+            onClick={() => store.updateMember("member-maya", { role: "adult" })}
+          >
+            promote-maya
+          </button>
+          <button
+            type="button"
+            onClick={() => store.removeMember("member-alex")}
+          >
+            remove-alex
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (latestMilkPurchase) {
+                store.updatePurchase("item-whole-milk", latestMilkPurchase.id, {
+                  price: 6.25,
+                });
+              }
+            }}
+          >
+            reprice-latest-milk
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (latestMilkPurchase) {
+                store.toggleOutlierPurchase(
+                  "item-whole-milk",
+                  latestMilkPurchase.id
+                );
+              }
+            }}
+          >
+            outlier-latest-milk
+          </button>
+        </div>
+      );
+    }
+
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <MemberAndPriceHarness />
+      </HootProvider>
+    );
+
+    expect(screen.getByTestId("member-count").textContent).toBe("3");
+    expect(screen.getByTestId("adults-count").textContent).toBe("2");
+    expect(screen.getByTestId("children-count").textContent).toBe("1");
+    expect(screen.getByTestId("matcha-owner").textContent).toBe("member-alex");
+
+    fireEvent.click(screen.getByRole("button", { name: "add-jordan" }));
+    expect(screen.getByTestId("member-count").textContent).toBe("4");
+    expect(screen.getByTestId("adults-count").textContent).toBe("3");
+
+    fireEvent.click(screen.getByRole("button", { name: "promote-maya" }));
+    expect(screen.getByTestId("adults-count").textContent).toBe("4");
+    expect(screen.getByTestId("children-count").textContent).toBe("0");
+
+    fireEvent.click(screen.getByRole("button", { name: "remove-alex" }));
+    expect(screen.getByTestId("member-count").textContent).toBe("3");
+    expect(screen.getByTestId("adults-count").textContent).toBe("3");
+    expect(screen.getByTestId("matcha-owner").textContent).toBe("shared");
+
+    fireEvent.click(screen.getByRole("button", { name: "reprice-latest-milk" }));
+    expect(screen.getByTestId("milk-last-price").textContent).toBe("6.25");
+
+    fireEvent.click(screen.getByRole("button", { name: "outlier-latest-milk" }));
+    expect(Number(screen.getByTestId("milk-last-price").textContent)).not.toBe(
+      6.25
+    );
+  });
 });
 
 describe("BrandMark & AppShell", () => {
