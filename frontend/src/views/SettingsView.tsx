@@ -191,11 +191,19 @@ export function SettingsView() {
                   aria-label={`Member name for ${member.name}`}
                   defaultValue={member.name}
                   key={`${member.id}:${member.name}`}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.currentTarget.blur();
+                    } else if (event.key === "Escape") {
+                      event.currentTarget.value = member.name;
+                      event.currentTarget.blur();
+                    }
+                  }}
                   onBlur={(event) => {
                     const nextName = event.target.value.trim();
                     if (nextName && nextName !== member.name) {
                       updateMember(member.id, { name: nextName });
-                    } else if (!nextName) {
+                    } else {
                       event.target.value = member.name;
                     }
                   }}

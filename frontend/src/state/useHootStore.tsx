@@ -123,6 +123,7 @@ export interface HootStoreValue {
   ) => void;
   removeMember: (memberId: string) => void;
   upsertItem: (input: UpsertItemInput) => Item;
+  patchItem: (itemId: string, patch: Partial<Item>) => void;
   deleteItem: (itemId: string) => void;
   toggleOutlierPurchase: (itemId: string, purchaseId: string) => void;
   updatePurchase: (itemId: string, purchaseId: string, patch: Partial<Purchase>) => void;
@@ -668,6 +669,28 @@ export function HootProvider({
     [commitState, refDate]
   );
 
+  const patchItem = useCallback(
+    (itemId: string, patch: Partial<Item>) => {
+      const current = stateRef.current;
+      const nowIso = toISODate(refDate);
+      let changed = false;
+      const nextItems = current.items.map((item) => {
+        if (item.id !== itemId) return item;
+        changed = true;
+        return {
+          ...item,
+          ...patch,
+          id: item.id,
+          updatedAt: nowIso,
+        };
+      });
+      if (changed) {
+        commitState({ ...current, items: nextItems });
+      }
+    },
+    [commitState, refDate]
+  );
+
   const deleteItem = useCallback(
     (itemId: string) => {
       const current = stateRef.current;
@@ -821,6 +844,7 @@ export function HootProvider({
       updateMember,
       removeMember,
       upsertItem,
+      patchItem,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,
@@ -856,6 +880,7 @@ export function HootProvider({
       updateMember,
       removeMember,
       upsertItem,
+      patchItem,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,

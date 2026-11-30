@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { deriveLatestPurchaseUnitPrice } from "../domain/pricing";
 import type { HouseholdConfig, Item, PredictionResult } from "../domain/types";
 import { getUrgencyLabel } from "./ItemInspector";
@@ -9,7 +9,7 @@ export interface CatalogRowProps {
   household: HouseholdConfig;
   aisleOptions: string[];
   isSelected: boolean;
-  onUpdate: (next: Item) => void;
+  onPatch: (itemId: string, patch: Partial<Item>) => void;
   onInspect: (itemId: string) => void;
   onDelete: (itemId: string) => void;
 }
@@ -34,11 +34,12 @@ export function CatalogRow({
   household,
   aisleOptions,
   isSelected,
-  onUpdate,
+  onPatch,
   onInspect,
   onDelete,
 }: CatalogRowProps) {
   const [focusedField, setFocusedField] = useState<EditableField | null>(null);
+  const cancelingFieldRef = useRef<EditableField | null>(null);
   const [nameDraft, setNameDraft] = useState(item.name);
   const [storeDraft, setStoreDraft] = useState(item.preferredStore ?? "");
   const [packUnitsDraft, setPackUnitsDraft] = useState(
@@ -85,6 +86,11 @@ export function CatalogRow({
     setConfirmingDelete(false);
   }, [item.id]);
 
+  const beginFocus = (field: EditableField) => {
+    cancelingFieldRef.current = null;
+    setFocusedField(field);
+  };
+
   const revertField = (field: EditableField) => {
     switch (field) {
       case "name":
@@ -108,7 +114,17 @@ export function CatalogRow({
     }
   };
 
+  const consumeCancelled = (field: EditableField): boolean => {
+    if (cancelingFieldRef.current === field) {
+      cancelingFieldRef.current = null;
+      setFocusedField(null);
+      return true;
+    }
+    return false;
+  };
+
   const commitName = () => {
+    if (consumeCancelled("name")) return;
     setFocusedField(null);
     const trimmed = nameDraft.trim();
     if (!trimmed) {
@@ -116,20 +132,22 @@ export function CatalogRow({
       return;
     }
     if (trimmed !== item.name) {
-      onUpdate({ ...item, name: trimmed });
+      onPatch(item.id, { name: trimmed });
     }
   };
 
   const commitStore = () => {
+    if (consumeCancelled("store")) return;
     setFocusedField(null);
     const trimmed = storeDraft.trim();
     const nextStore = trimmed || undefined;
     if (nextStore !== item.preferredStore) {
-      onUpdate({ ...item, preferredStore: nextStore });
+      onPatch(item.id, { preferredStore: nextStore });
     }
   };
 
   const commitPackUnits = () => {
+    if (consumeCancelled("packUnits")) return;
     setFocusedField(null);
     const parsed = Number(packUnitsDraft);
     if (!Number.isFinite(parsed) || parsed <= 0) {
@@ -138,11 +156,12 @@ export function CatalogRow({
     }
     const rounded = Math.round(parsed * 100) / 100;
     if (rounded !== item.standardPackUnits) {
-      onUpdate({ ...item, standardPackUnits: rounded });
+      onPatch(item.id, { standardPackUnits: rounded });
     }
   };
 
   const commitUnit = () => {
+    if (consumeCancelled("unit")) return;
     setFocusedField(null);
     const trimmed = unitDraft.trim();
     if (!trimmed) {
@@ -150,16 +169,17 @@ export function CatalogRow({
       return;
     }
     if (trimmed !== item.unit) {
-      onUpdate({ ...item, unit: trimmed });
+      onPatch(item.id, { unit: trimmed });
     }
   };
 
   const commitPrice = () => {
+    if (consumeCancelled("price")) return;
     setFocusedField(null);
     const trimmed = priceDraft.trim();
     if (!trimmed) {
       if (item.lastPrice !== undefined) {
-        onUpdate({ ...item, lastPrice: undefined });
+        onPatch(item.id, { lastPrice: undefined });
       }
       return;
     }
@@ -170,16 +190,17 @@ export function CatalogRow({
     }
     const rounded = Math.round(parsed * 100) / 100;
     if (rounded !== item.lastPrice) {
-      onUpdate({ ...item, lastPrice: rounded });
+      onPatch(item.id, { lastPrice: rounded });
     }
   };
 
   const commitCycle = () => {
+    if (consumeCancelled("cycle")) return;
     setFocusedField(null);
     const trimmed = cycleDraft.trim();
     if (!trimmed) {
       if (item.customCycleDays != null) {
-        onUpdate({ ...item, customCycleDays: null });
+        onPatch(item.id, { customCycleDays: null });
       }
       return;
     }
@@ -190,7 +211,7 @@ export function CatalogRow({
     }
     const rounded = Math.round(parsed);
     if (rounded !== item.customCycleDays) {
-      onUpdate({ ...item, customCycleDays: rounded });
+      onPatch(item.id, { customCycleDays: rounded });
     }
   };
 
@@ -202,13 +223,14 @@ export function CatalogRow({
       event.currentTarget.blur();
     } else if (event.key === "Escape") {
       event.preventDefault();
+      cancelingFieldRef.current = field;
       revertField(field);
       setFocusedField(null);
       event.currentTarget.blur();
     }
   };
 
-  const currentAisle = item.aisle ?? item.category;
+  const currentAisle = item.aisle?.trim() || item.category;
   const fallbackPurchasePrice = deriveLatestPurchaseUnitPrice(item.purchases);
   const pricePlaceholder =
     fallbackPurchasePrice !== undefined
@@ -243,7 +265,7 @@ export function CatalogRow({
           className="hoot-input hoot-cell-input hoot-cell-name-input"
           aria-label={`Name for ${item.name}`}
           value={nameDraft}
-          onFocus={() => setFocusedField("name")}
+          onFocus={() => beginFocus("name")}
           onChange={(event) => setNameDraft(event.target.value)}
           onBlur={commitName}
           onKeyDown={(event) => handleFieldKeyDown(event, "name")}
@@ -260,8 +282,7 @@ export function CatalogRow({
           aria-label={`Aisle for ${item.name}`}
           value={currentAisle}
           onChange={(event) =>
-            onUpdate({
-              ...item,
+            onPatch(item.id, {
               aisle: event.target.value,
               category: event.target.value,
             })
@@ -283,7 +304,7 @@ export function CatalogRow({
           aria-label={`Store for ${item.name}`}
           placeholder="Any store"
           value={storeDraft}
-          onFocus={() => setFocusedField("store")}
+          onFocus={() => beginFocus("store")}
           onChange={(event) => setStoreDraft(event.target.value)}
           onBlur={commitStore}
           onKeyDown={(event) => handleFieldKeyDown(event, "store")}
@@ -300,7 +321,7 @@ export function CatalogRow({
             className="hoot-input hoot-cell-input hoot-cell-pack-qty tabular-nums"
             aria-label={`Pack units for ${item.name}`}
             value={packUnitsDraft}
-            onFocus={() => setFocusedField("packUnits")}
+            onFocus={() => beginFocus("packUnits")}
             onChange={(event) => setPackUnitsDraft(event.target.value)}
             onBlur={commitPackUnits}
             onKeyDown={(event) => handleFieldKeyDown(event, "packUnits")}
@@ -310,7 +331,7 @@ export function CatalogRow({
             className="hoot-input hoot-cell-input hoot-cell-pack-unit"
             aria-label={`Unit for ${item.name}`}
             value={unitDraft}
-            onFocus={() => setFocusedField("unit")}
+            onFocus={() => beginFocus("unit")}
             onChange={(event) => setUnitDraft(event.target.value)}
             onBlur={commitUnit}
             onKeyDown={(event) => handleFieldKeyDown(event, "unit")}
@@ -328,7 +349,7 @@ export function CatalogRow({
           aria-label={`Est. price for ${item.name}`}
           placeholder={pricePlaceholder}
           value={priceDraft}
-          onFocus={() => setFocusedField("price")}
+          onFocus={() => beginFocus("price")}
           onChange={(event) => setPriceDraft(event.target.value)}
           onBlur={commitPrice}
           onKeyDown={(event) => handleFieldKeyDown(event, "price")}
@@ -349,7 +370,7 @@ export function CatalogRow({
             placeholder={`${cyclePlaceholder}d`}
             title="Custom cycle in days (clear for Auto)"
             value={cycleDraft}
-            onFocus={() => setFocusedField("cycle")}
+            onFocus={() => beginFocus("cycle")}
             onChange={(event) => setCycleDraft(event.target.value)}
             onBlur={commitCycle}
             onKeyDown={(event) => handleFieldKeyDown(event, "cycle")}
@@ -364,8 +385,7 @@ export function CatalogRow({
           aria-label={`Member for ${item.name}`}
           value={item.assignedToMemberId ?? ""}
           onChange={(event) =>
-            onUpdate({
-              ...item,
+            onPatch(item.id, {
               assignedToMemberId: event.target.value || null,
             })
           }
@@ -389,8 +409,7 @@ export function CatalogRow({
               checked={item.scalesWithHousehold}
               disabled={Boolean(item.isOneTime)}
               onChange={(event) =>
-                onUpdate({
-                  ...item,
+                onPatch(item.id, {
                   scalesWithHousehold: event.target.checked,
                 })
               }
@@ -403,8 +422,7 @@ export function CatalogRow({
               aria-label={`Pause for ${item.name}`}
               checked={Boolean(item.isPaused)}
               onChange={(event) =>
-                onUpdate({
-                  ...item,
+                onPatch(item.id, {
                   isPaused: event.target.checked,
                 })
               }
@@ -431,7 +449,7 @@ export function CatalogRow({
             <>
               <button
                 type="button"
-                className="hoot-btn-danger-outline hoot-catalog-btn"
+                className="hoot-btn-danger hoot-catalog-btn"
                 aria-label={`Confirm delete ${item.name}`}
                 onClick={() => onDelete(item.id)}
               >

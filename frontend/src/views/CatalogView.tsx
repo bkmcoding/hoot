@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CatalogRow } from "../components/CatalogRow";
 import { ItemInspector } from "../components/ItemInspector";
 import { resolveTypicalPrice } from "../domain/pricing";
 import { useHootStore } from "../state/useHootStore";
+import { getFocusableElements } from "../utils/focusable";
 
 type CatalogTypeFilter = "all" | "staples" | "oneTime" | "paused";
 type CatalogSortBy = "name" | "category" | "owner" | "price" | "cycle";
@@ -38,7 +39,8 @@ export function CatalogView() {
     household,
     selectedItemId,
     setSelectedItemId,
-    upsertItem,
+    isAddDialogOpen,
+    patchItem,
     deleteItem,
     openAddDialog,
   } = useHootStore();
@@ -49,19 +51,76 @@ export function CatalogView() {
   const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>("all");
   const [sortBy, setSortBy] = useState<CatalogSortBy>("name");
 
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasDrawerOpenRef = useRef(false);
+
   const trimmedQuery = searchQuery.trim();
-  const hasSelection = Boolean(selectedItemId);
+  const selectedItem = useMemo(
+    () => items.find((item) => item.id === selectedItemId) ?? null,
+    [items, selectedItemId]
+  );
+  const hasSelection = Boolean(selectedItem);
+
+  useEffect(() => {
+    if (hasSelection && !wasDrawerOpenRef.current) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      wasDrawerOpenRef.current = true;
+      const container = drawerRef.current;
+      if (container) {
+        const focusable = getFocusableElements(container);
+        (focusable[0] ?? container).focus();
+      }
+    } else if (!hasSelection && wasDrawerOpenRef.current) {
+      wasDrawerOpenRef.current = false;
+      const previous = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previous && previous.isConnected && !isAddDialogOpen) {
+        previous.focus();
+      }
+    }
+  }, [hasSelection, isAddDialogOpen]);
 
   useEffect(() => {
     if (!hasSelection) return;
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isAddDialogOpen) return;
+
       if (event.key === "Escape") {
+        event.preventDefault();
         setSelectedItemId(null);
+        return;
+      }
+
+      if (event.key === "Tab") {
+        const container = drawerRef.current;
+        if (!container) return;
+        const focusable = getFocusableElements(container);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (!active || !container.contains(active) || active === first) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || !container.contains(active) || active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [hasSelection, setSelectedItemId]);
+  }, [hasSelection, isAddDialogOpen, setSelectedItemId]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -69,7 +128,7 @@ export function CatalogView() {
       if (aisle.trim()) set.add(aisle.trim());
     }
     for (const item of items) {
-      const value = (item.aisle ?? item.category).trim();
+      const value = (item.aisle?.trim() || item.category).trim();
       if (value) set.add(value);
     }
     return Array.from(set);
@@ -104,7 +163,7 @@ export function CatalogView() {
 
   const visibleItems = useMemo(() => {
     const filtered = items.filter((item) => {
-      const itemAisle = item.aisle ?? item.category;
+      const itemAisle = item.aisle?.trim() || item.category;
       if (categoryFilter !== "all" && itemAisle !== categoryFilter) {
         return false;
       }
@@ -138,8 +197,8 @@ export function CatalogView() {
     sorted.sort((a, b) => {
       switch (sortBy) {
         case "category": {
-          const catCmp = (a.aisle ?? a.category).localeCompare(
-            b.aisle ?? b.category
+          const catCmp = (a.aisle?.trim() || a.category).localeCompare(
+            b.aisle?.trim() || b.category
           );
           return catCmp !== 0 ? catCmp : a.name.localeCompare(b.name);
         }
@@ -195,12 +254,12 @@ export function CatalogView() {
 
   return (
     <section aria-labelledby="catalog-heading" className="hoot-catalog">
-      <header className="hoot-page-header">
+      <header className="hoot-view-header">
         <div>
-          <h1 id="catalog-heading" className="hoot-page-title">
+          <h1 id="catalog-heading" className="hoot-view-title">
             Catalog
           </h1>
-          <p className="hoot-page-subtitle tabular-nums">
+          <p className="hoot-view-subtitle tabular-nums">
             {items.length} household items · {assignedCount} assigned
           </p>
         </div>
@@ -215,14 +274,14 @@ export function CatalogView() {
       </header>
 
       <div className="hoot-catalog-toolbar">
-        <div className="hoot-search-wrap">
+        <div className="hoot-search-wrap hoot-catalog-search-wrap">
           <label htmlFor="catalog-search-input" className="sr-only">
             Search Catalog items
           </label>
           <input
             id="catalog-search-input"
             type="search"
-            className="hoot-search-input"
+            className="hoot-input"
             placeholder="Search by name, brand, store, aisle, or barcode..."
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
@@ -286,7 +345,7 @@ export function CatalogView() {
           </select>
         </div>
 
-        <div className="hoot-filter-group" role="group" aria-label="Item type filter">
+        <div className="hoot-chip-row" role="group" aria-label="Item type filter">
           {(
             [
               { id: "all", label: "All" },
@@ -298,7 +357,7 @@ export function CatalogView() {
             <button
               key={option.id}
               type="button"
-              className={`hoot-filter-chip${typeFilter === option.id ? " is-active" : ""}`}
+              className={`hoot-toggle-chip${typeFilter === option.id ? " is-active" : ""}`}
               aria-pressed={typeFilter === option.id}
               onClick={() => setTypeFilter(option.id)}
             >
@@ -309,15 +368,11 @@ export function CatalogView() {
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="hoot-empty-state">
-          <p className="hoot-empty-title">
+        <div className="hoot-empty-strip">
+          <p className="hoot-empty-text">
             {trimmedQuery
               ? `No catalog items matched "${trimmedQuery}".`
               : "No catalog items match the active filters."}
-          </p>
-          <p className="hoot-empty-body">
-            Clear active filters or add a new item directly to your household
-            catalog.
           </p>
           <button
             type="button"
@@ -368,7 +423,7 @@ export function CatalogView() {
                   household={household}
                   aisleOptions={categories}
                   isSelected={selectedItemId === item.id}
-                  onUpdate={(next) => upsertItem(next)}
+                  onPatch={patchItem}
                   onInspect={(id) => setSelectedItemId(id)}
                   onDelete={(id) => deleteItem(id)}
                 />
@@ -384,6 +439,8 @@ export function CatalogView() {
           onClick={() => setSelectedItemId(null)}
         >
           <div
+            ref={drawerRef}
+            tabIndex={-1}
             className="hoot-catalog-drawer"
             role="dialog"
             aria-modal="true"

@@ -205,5 +205,14 @@ describe("storage", () => {
     expect(loaded.household.children).toBe(1);
     expect(loaded.items[0].assignedToMemberId).toBeNull();
     expect(loaded.items[1].assignedToMemberId).toBe("m1");
+
+    const orphan = {
+      ...modified,
+      items: modified.items.map((item, idx) =>
+        idx === 0 ? { ...item, assignedToMemberId: "member-nonexistent" } : item
+      ),
+    };
+    window.localStorage.setItem(HOOT_STORAGE_KEY, JSON.stringify(orphan));
+    expect(loadState(ref).items[0].assignedToMemberId).toBeNull();
   });
 });

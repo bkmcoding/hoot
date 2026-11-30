@@ -117,6 +117,7 @@ describe("CatalogView", () => {
       .map((r) => r.getAttribute("data-testid"));
     const indexBefore = rowsBefore.indexOf("catalog-row-item-whole-milk");
 
+    nameInput.focus();
     fireEvent.focus(nameInput);
     fireEvent.change(nameInput, { target: { value: "000 Organic Milk" } });
     const rowsMidEdit = screen
@@ -124,12 +125,29 @@ describe("CatalogView", () => {
       .map((r) => r.getAttribute("data-testid"));
     expect(rowsMidEdit.indexOf("catalog-row-item-whole-milk")).toBe(indexBefore);
 
-    // Pressing Escape reverts without persisting
+    // Pressing Escape with real DOM focus reverts without persisting via synchronous blur
     fireEvent.keyDown(nameInput, { key: "Escape" });
     expect(nameInput.value).toBe("Whole Milk");
+    expect(
+      screen.getByTestId("catalog-row-item-whole-milk")
+    ).toBeInTheDocument();
+
+    // Same-tick Price blur + Scales toggle does not clobber either edit
+    const priceInput = within(milkRow).getByLabelText(
+      /est\. price for whole milk/i
+    ) as HTMLInputElement;
+    const scalesCheckbox = within(milkRow).getByLabelText(
+      /scales for whole milk/i
+    ) as HTMLInputElement;
+    priceInput.focus();
+    fireEvent.change(priceInput, { target: { value: "6.75" } });
+    fireEvent.blur(priceInput);
+    fireEvent.click(scalesCheckbox);
+    expect(screen.getByTestId("harness-milk-last-price").textContent).toBe("6.75");
+    expect(scalesCheckbox.checked).toBe(false);
 
     // Re-type and commit via blur -> sorts to first position (Name A-Z)
-    fireEvent.focus(nameInput);
+    nameInput.focus();
     fireEvent.change(nameInput, { target: { value: "000 Organic Milk" } });
     fireEvent.blur(nameInput);
 
@@ -235,7 +253,7 @@ describe("CatalogView", () => {
     );
   });
 
-  it("opens ItemInspector inside a modal slide-over drawer via Inspect and closes on Escape", () => {
+  it("opens ItemInspector inside a modal slide-over drawer via Inspect, manages focus, and closes on Escape", () => {
     const initial = createInitialState(REF_DATE);
     render(
       <HootProvider
@@ -249,10 +267,15 @@ describe("CatalogView", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     const milkRow = screen.getByTestId("catalog-row-item-whole-milk");
-    fireEvent.click(within(milkRow).getByRole("button", { name: /inspect whole milk/i }));
+    const inspectBtn = within(milkRow).getByRole("button", {
+      name: /inspect whole milk/i,
+    });
+    inspectBtn.focus();
+    fireEvent.click(inspectBtn);
 
     const drawer = screen.getByRole("dialog", { name: /inspect catalog item/i });
     expect(within(drawer).getByTestId("item-inspector")).toHaveTextContent("Whole Milk");
+    expect(drawer.contains(document.activeElement)).toBe(true);
     expect(screen.getByTestId("harness-selected-id").textContent).toBe(
       "item-whole-milk"
     );
@@ -260,5 +283,6 @@ describe("CatalogView", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
+    expect(document.activeElement).toBe(inspectBtn);
   });
 });

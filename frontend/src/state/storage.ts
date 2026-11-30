@@ -253,14 +253,18 @@ export function validateAndMigrateState(raw: unknown): HootState | null {
     ? raw.tripBatches.filter(isValidTripBatch)
     : [];
 
-  const items: Item[] = raw.items.map((item) => ({
-    ...item,
-    assignedToMemberId:
-      typeof item.assignedToMemberId === "string" &&
-      item.assignedToMemberId.trim().length > 0
+  const validMemberIds = new Set(household.members.map((member) => member.id));
+  const items: Item[] = raw.items.map((item) => {
+    const rawMemberId =
+      typeof item.assignedToMemberId === "string"
         ? item.assignedToMemberId.trim()
-        : null,
-  }));
+        : "";
+    return {
+      ...item,
+      assignedToMemberId:
+        rawMemberId && validMemberIds.has(rawMemberId) ? rawMemberId : null,
+    };
+  });
 
   return {
     version: CURRENT_STATE_VERSION,
