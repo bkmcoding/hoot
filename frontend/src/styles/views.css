@@ -1167,6 +1167,43 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  position: relative;
+}
+
+.hoot-inspector-menu {
+  position: relative;
+}
+
+.hoot-inspector-menu-trigger {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-target);
+  padding: 0 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hoot-inspector-menu-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.hoot-inspector-menu-trigger:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-quiet);
+  color: var(--ink-primary);
+}
+
+.hoot-inspector-menu-popover {
+  left: 0;
+  right: auto;
+  min-width: 184px;
 }
 
 .hoot-tablist {
@@ -1893,7 +1930,8 @@
   .hoot-toggle-chip,
   .hoot-tab-btn,
   .hoot-stream-cart-btn,
-  .hoot-row-menu-item {
+  .hoot-row-menu-item,
+  .hoot-inspector-menu-trigger {
     min-height: 36px;
   }
 
