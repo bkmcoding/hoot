@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clientPredictionProvider, parseDate } from "../../frontend/src/domain/prediction";
 import { createInitialState } from "../../frontend/src/domain/seedData";
 import {
+  countMemberRoles,
   CURRENT_STATE_VERSION,
   HOOT_STORAGE_KEY,
   loadState,
@@ -52,8 +53,8 @@ describe("createInitialState (seedData)", () => {
 
 describe("storage", () => {
   beforeEach(() => {
-    window.localStorage.clear();
     vi.restoreAllMocks();
+    window.localStorage.clear();
   });
 
   it("saves and loads HootState cleanly from localStorage", () => {
@@ -63,6 +64,10 @@ describe("storage", () => {
       ...initial,
       household: {
         ...initial.household,
+        members: [
+          ...initial.household.members,
+          { id: "member-pat", name: "Pat", role: "adult" as const },
+        ],
         adults: 3,
         advancedMode: true,
       },
@@ -135,5 +140,70 @@ describe("storage", () => {
     expect(() => loadState(ref)).not.toThrow();
     expect(() => saveState(state)).not.toThrow();
     expect(() => resetState(ref)).not.toThrow();
+  });
+
+  it("migrates legacy household headcounts lacking members into deterministic placeholder members", () => {
+    const ref = parseDate("2026-11-26");
+    const baseline = createInitialState(ref);
+    const { members: _omit, ...legacyHousehold } = baseline.household;
+
+    window.localStorage.setItem(
+      HOOT_STORAGE_KEY,
+      JSON.stringify({
+        ...baseline,
+        household: {
+          ...legacyHousehold,
+          adults: 3,
+          children: 2,
+        },
+      })
+    );
+
+    const loaded = loadState(ref);
+    expect(loaded.household.members).toHaveLength(5);
+    expect(countMemberRoles(loaded.household.members)).toEqual({
+      adults: 3,
+      children: 2,
+    });
+    expect(loaded.household.adults).toBe(3);
+    expect(loaded.household.children).toBe(2);
+    expect(loaded.items.length).toBe(baseline.items.length);
+  });
+
+  it("syncs adults and children from explicit members and normalizes assignedToMemberId", () => {
+    const ref = parseDate("2026-11-26");
+    const baseline = createInitialState(ref);
+    const modified = {
+      ...baseline,
+      household: {
+        ...baseline.household,
+        members: [
+          { id: "m1", name: "  Taylor  ", role: "adult" as const },
+          { id: "m2", name: "", role: "adult" as const },
+          { id: "m3", name: "Kid", role: "child" as const },
+        ],
+        adults: 9,
+        children: 9,
+      },
+      items: baseline.items.map((item, idx) =>
+        idx === 0
+          ? { ...item, assignedToMemberId: "   " }
+          : idx === 1
+            ? { ...item, assignedToMemberId: " m1 " }
+            : item
+      ),
+    };
+
+    window.localStorage.setItem(HOOT_STORAGE_KEY, JSON.stringify(modified));
+    const loaded = loadState(ref);
+
+    expect(loaded.household.members).toEqual([
+      { id: "m1", name: "Taylor", role: "adult" },
+      { id: "m3", name: "Kid", role: "child" },
+    ]);
+    expect(loaded.household.adults).toBe(1);
+    expect(loaded.household.children).toBe(1);
+    expect(loaded.items[0].assignedToMemberId).toBeNull();
+    expect(loaded.items[1].assignedToMemberId).toBe("m1");
   });
 });

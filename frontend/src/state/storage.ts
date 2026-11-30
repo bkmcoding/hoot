@@ -7,9 +7,11 @@ import type {
   ConfidenceStrictness,
   HootState,
   HouseholdConfig,
+  HouseholdMember,
   InCartEntry,
   InCartSession,
   Item,
+  MemberRole,
   Purchase,
   TripBatch,
 } from "../domain/types";
@@ -63,18 +65,85 @@ function isValidItem(value: unknown): value is Item {
   return value.purchases.every(isValidPurchase);
 }
 
-function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
+export function countMemberRoles(members: HouseholdMember[]): {
+  adults: number;
+  children: number;
+} {
+  let adults = 0;
+  let children = 0;
+  for (const member of members) {
+    if (member.role === "child") {
+      children += 1;
+    } else {
+      adults += 1;
+    }
+  }
+  return { adults, children };
+}
+
+function isValidMemberRole(value: unknown): value is MemberRole {
+  return value === "adult" || value === "child";
+}
+
+function buildLegacyMembers(adults: number, children: number): HouseholdMember[] {
+  const safeAdults = Math.min(20, Math.max(0, Math.round(adults)));
+  const safeChildren = Math.min(20, Math.max(0, Math.round(children)));
+  const result: HouseholdMember[] = [];
+  for (let idx = 1; idx <= safeAdults; idx += 1) {
+    result.push({
+      id: `legacy-adult-${idx}`,
+      name: `Adult ${idx}`,
+      role: "adult",
+    });
+  }
+  for (let idx = 1; idx <= safeChildren; idx += 1) {
+    result.push({
+      id: `legacy-child-${idx}`,
+      name: `Child ${idx}`,
+      role: "child",
+    });
+  }
+  return result;
+}
+
+export function sanitizeMembers(rawMembers: unknown): HouseholdMember[] | null {
+  if (!Array.isArray(rawMembers)) return null;
+  const seenIds = new Set<string>();
+  const clean: HouseholdMember[] = [];
+  for (const entry of rawMembers) {
+    if (!isRecord(entry)) continue;
+    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    if (!id || !name || !isValidMemberRole(entry.role) || seenIds.has(id)) {
+      continue;
+    }
+    seenIds.add(id);
+    clean.push({ id, name, role: entry.role });
+  }
+  return clean;
+}
+
+export function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
   if (!isRecord(raw)) return null;
   const fallback = createDefaultHousehold();
 
-  const adults =
+  const rawAdults =
     typeof raw.adults === "number" && Number.isFinite(raw.adults) && raw.adults >= 0
-      ? raw.adults
+      ? Math.min(20, Math.round(raw.adults))
       : fallback.adults;
-  const children =
+  const rawChildren =
     typeof raw.children === "number" && Number.isFinite(raw.children) && raw.children >= 0
-      ? raw.children
+      ? Math.min(20, Math.round(raw.children))
       : fallback.children;
+  const parsedMembers = sanitizeMembers(raw.members);
+  const members =
+    parsedMembers !== null
+      ? parsedMembers
+      : buildLegacyMembers(rawAdults, rawChildren);
+  const counts = countMemberRoles(members);
+  const adults = counts.adults;
+  const children = counts.children;
+
   const leadTimeBufferDays =
     typeof raw.leadTimeBufferDays === "number" &&
     Number.isFinite(raw.leadTimeBufferDays) &&
@@ -90,7 +159,7 @@ function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
       : fallback.recencyWeight;
 
   return {
-    members: fallback.members,
+    members,
     adults,
     children,
     leadTimeBufferDays,
@@ -184,9 +253,18 @@ export function validateAndMigrateState(raw: unknown): HootState | null {
     ? raw.tripBatches.filter(isValidTripBatch)
     : [];
 
+  const items: Item[] = raw.items.map((item) => ({
+    ...item,
+    assignedToMemberId:
+      typeof item.assignedToMemberId === "string" &&
+      item.assignedToMemberId.trim().length > 0
+        ? item.assignedToMemberId.trim()
+        : null,
+  }));
+
   return {
     version: CURRENT_STATE_VERSION,
-    items: raw.items,
+    items,
     household,
     inCartSession,
     tripBatches,
