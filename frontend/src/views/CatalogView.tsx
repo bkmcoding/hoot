@@ -282,7 +282,7 @@ export function CatalogView() {
             id="catalog-search-input"
             type="search"
             className="hoot-input"
-            placeholder="Search by name, brand, store, aisle, or barcode..."
+            placeholder="Search name, brand, store, aisle..."
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
           />
