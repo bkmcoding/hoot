@@ -192,6 +192,16 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
       await expect(
         page.getByRole("dialog", { name: "Inspect catalog item" })
       ).toBeHidden();
+
+      await navigateViaShell(page, "Settings", viewport.isDesktop);
+      await page.getByRole("button", { name: "Edit profile for Alex" }).click();
+      await expect(
+        page.getByTestId("member-profile-panel-member-alex")
+      ).toBeVisible();
+      await assertCleanLayoutAndA11y(
+        page,
+        `${viewport.name} -> settings-with-profile-panel`
+      );
     });
   }
 });

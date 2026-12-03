@@ -136,6 +136,65 @@ test.describe("Barcode lookup and Settings rules", () => {
     await removeJordanBtn.click();
     await expect(removeJordanBtn).toBeHidden();
 
+    // Verify Household & user profiles sits in bottom-right of desktop Settings and persists profile options
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width >= 1024) {
+      const bounds = await page.evaluate(() => {
+        const sections = Array.from(
+          document.querySelectorAll(".hoot-settings-sections > section")
+        );
+        return sections.map((s) => {
+          const rect = s.getBoundingClientRect();
+          const title = s.querySelector("h2")?.textContent?.trim() ?? "";
+          return { title, left: rect.left, top: rect.top };
+        });
+      });
+      expect(bounds.map((b) => b.title)).toEqual([
+        "Prediction & restock window",
+        "Dietary & allergen flags",
+        "Data management",
+        "Household & user profiles",
+      ]);
+      // Bottom-right quadrant has higher left than column-1 and higher top than row-1
+      expect(bounds[3].left).toBeGreaterThan(bounds[2].left);
+      expect(bounds[3].top).toBeGreaterThan(bounds[1].top);
+    }
+
+    await page.getByRole("button", { name: "Edit profile for Alex" }).click();
+    const alexPanel = page.getByTestId("member-profile-panel-member-alex");
+    await expect(alexPanel).toBeVisible();
+    await alexPanel.getByRole("button", { name: "Clay" }).click();
+    const noteInput = alexPanel.getByLabel("Profile note for Alex");
+    await noteInput.fill("Dairy-free");
+    await noteInput.press("Enter");
+
+    // Upload a tiny 1x1 PNG buffer and verify avatar renders and persists across reload
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64"
+    );
+    await alexPanel.getByLabel("Upload profile photo for Alex").setInputFiles({
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+    await expect(
+      page.getByTestId("settings-member-member-alex").locator("img").first()
+    ).toBeVisible();
+
+    await page.reload();
+    await page
+      .locator("nav:visible")
+      .getByRole("button", { name: /^Settings/ })
+      .click();
+    await page.getByRole("button", { name: "Edit profile for Alex" }).click();
+    await expect(
+      page.getByTestId("member-profile-panel-member-alex").getByLabel("Profile note for Alex")
+    ).toHaveValue("Dairy-free");
+    await expect(
+      page.getByTestId("settings-member-member-alex").locator("img").first()
+    ).toBeVisible();
+
     await page
       .locator("nav:visible")
       .getByRole("button", { name: /^Today/ })
