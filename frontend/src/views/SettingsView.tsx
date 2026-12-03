@@ -1,8 +1,15 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { MemberAvatar } from "../components/MemberAvatar";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
+import {
+  MEMBER_AVATAR_PRESETS,
+  type ConfidenceStrictness,
+  type MemberAvatarPreset,
+  type MemberRole,
+} from "../domain/types";
 import { useHootStore } from "../state/useHootStore";
-import type { ConfidenceStrictness, MemberRole } from "../domain/types";
+import { processAvatarFile } from "../utils/avatarImage";
 
 const COMMON_ALLERGENS = [
   "Dairy",
@@ -13,6 +20,14 @@ const COMMON_ALLERGENS = [
   "Eggs",
   "Shellfish",
 ] as const;
+
+const AVATAR_PRESET_LABELS: Record<MemberAvatarPreset, string> = {
+  sage: "Sage",
+  amber: "Amber",
+  slate: "Slate",
+  clay: "Clay",
+  ledger: "Ledger",
+};
 
 function normalizeAllergenKey(value: string): string {
   return value.trim().toLowerCase();
@@ -33,9 +48,21 @@ export function SettingsView() {
 
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberRole, setNewMemberRole] = useState<MemberRole>("adult");
+  const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [customAllergen, setCustomAllergen] = useState("");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [dataStatus, setDataStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      expandedMemberId &&
+      !household.members.some((member) => member.id === expandedMemberId)
+    ) {
+      setExpandedMemberId(null);
+      setAvatarError(null);
+    }
+  }, [expandedMemberId, household.members]);
 
   const weightedHouseholdSize = useMemo(() => {
     const raw = Math.max(0, household.adults) + 0.5 * Math.max(0, household.children);
@@ -82,6 +109,24 @@ export function SettingsView() {
     const created = addMember(newMemberName, newMemberRole);
     if (created) {
       setNewMemberName("");
+    }
+  };
+
+  const handleAvatarUpload = async (
+    memberId: string,
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarError(null);
+    try {
+      const dataUrl = await processAvatarFile(file);
+      updateMember(memberId, { avatarUrl: dataUrl });
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : "Could not load selected image."
+      );
     }
   };
 
@@ -143,6 +188,8 @@ export function SettingsView() {
   const handleConfirmReset = () => {
     resetDemo();
     setConfirmingReset(false);
+    setExpandedMemberId(null);
+    setAvatarError(null);
     setDataStatus("Demo dataset restored.");
   };
 
@@ -154,7 +201,7 @@ export function SettingsView() {
             Settings
           </h1>
           <p className="hoot-view-subtitle">
-            Household profile, dietary rules, and prediction defaults.
+            Restock windows, dietary rules, data backup, and household user profiles.
           </p>
         </div>
       </header>
@@ -162,117 +209,17 @@ export function SettingsView() {
       <div className="hoot-settings-sections">
         <section
           className="hoot-settings-section"
-          aria-labelledby="settings-household-heading"
+          aria-labelledby="settings-advanced-heading"
         >
           <div className="hoot-group-header">
-            <h2 id="settings-household-heading" className="hoot-group-title">
-              Household profile
+            <h2 id="settings-advanced-heading" className="hoot-group-title">
+              Prediction &amp; restock window
             </h2>
             <span className="hoot-group-count tabular-nums">
-              {household.members.length}{" "}
-              {household.members.length === 1 ? "member" : "members"} · ×
-              {weightedHouseholdSize} scale
+              ×{weightedHouseholdSize} ·{" "}
+              {household.advancedMode ? "Advanced" : "Simple"}
             </span>
           </div>
-
-          <div
-            className="hoot-member-list"
-            data-testid="settings-member-list"
-          >
-            {household.members.map((member) => (
-              <div
-                key={member.id}
-                className="hoot-member-row"
-                data-testid={`settings-member-${member.id}`}
-              >
-                <input
-                  type="text"
-                  className="hoot-input"
-                  aria-label={`Member name for ${member.name}`}
-                  defaultValue={member.name}
-                  key={`${member.id}:${member.name}`}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.currentTarget.blur();
-                    } else if (event.key === "Escape") {
-                      event.currentTarget.value = member.name;
-                      event.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={(event) => {
-                    const nextName = event.target.value.trim();
-                    if (nextName && nextName !== member.name) {
-                      updateMember(member.id, { name: nextName });
-                    } else {
-                      event.target.value = member.name;
-                    }
-                  }}
-                />
-                <select
-                  aria-label={`Role for ${member.name}`}
-                  className="hoot-select"
-                  value={member.role}
-                  onChange={(event) =>
-                    updateMember(member.id, {
-                      role: event.target.value as MemberRole,
-                    })
-                  }
-                >
-                  <option value="adult">Adult</option>
-                  <option value="child">Child</option>
-                </select>
-                <button
-                  type="button"
-                  className="hoot-btn-ghost"
-                  aria-label={`Remove ${member.name}`}
-                  onClick={() => removeMember(member.id)}
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <form className="hoot-member-add" onSubmit={handleAddMember}>
-            <div className="hoot-field">
-              <label htmlFor="settings-new-member-name" className="hoot-label">
-                New member name
-              </label>
-              <input
-                id="settings-new-member-name"
-                type="text"
-                className="hoot-input"
-                placeholder="e.g. Jordan"
-                value={newMemberName}
-                onChange={(event) => setNewMemberName(event.target.value)}
-              />
-            </div>
-
-            <div className="hoot-field">
-              <label htmlFor="settings-new-member-role" className="hoot-label">
-                New member role
-              </label>
-              <select
-                id="settings-new-member-role"
-                className="hoot-select"
-                value={newMemberRole}
-                onChange={(event) =>
-                  setNewMemberRole(event.target.value as MemberRole)
-                }
-              >
-                <option value="adult">Adult</option>
-                <option value="child">Child</option>
-              </select>
-            </div>
-
-            <button
-              type="submit"
-              className="hoot-btn-outline"
-              disabled={!newMemberName.trim()}
-            >
-              Add member
-            </button>
-          </form>
 
           <div className="hoot-settings-grid">
             <div className="hoot-field">
@@ -309,101 +256,6 @@ export function SettingsView() {
             {household.leadTimeBufferDays === 1 ? "day" : "days"} before predicted
             run-out.
           </p>
-        </section>
-
-        <section
-          className="hoot-settings-section"
-          aria-labelledby="settings-allergens-heading"
-        >
-          <div className="hoot-group-header">
-            <h2 id="settings-allergens-heading" className="hoot-group-title">
-              Dietary &amp; allergen flags
-            </h2>
-            <span className="hoot-group-count tabular-nums">
-              {household.restrictedAllergens.length} active
-            </span>
-          </div>
-
-          <div className="hoot-allergen-grid">
-            {COMMON_ALLERGENS.map((allergen) => {
-              const checked = restrictedKeySet.has(normalizeAllergenKey(allergen));
-              return (
-                <label key={allergen} className="hoot-checkbox-row hoot-allergen-option">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleAllergen(allergen)}
-                  />
-                  <span>{allergen}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          {customRestrictedAllergens.length > 0 && (
-            <div className="hoot-chip-row">
-              {customRestrictedAllergens.map((allergen) => (
-                <button
-                  key={allergen}
-                  type="button"
-                  className="hoot-sample-chip is-active"
-                  aria-label={`Remove ${allergen} allergen flag`}
-                  onClick={() => toggleAllergen(allergen)}
-                >
-                  {allergen} ×
-                </button>
-              ))}
-            </div>
-          )}
-
-          <form
-            className="hoot-inline-input-row"
-            onSubmit={handleAddCustomAllergen}
-          >
-            <label htmlFor="settings-custom-allergen" className="sr-only">
-              Add custom allergen
-            </label>
-            <input
-              id="settings-custom-allergen"
-              type="text"
-              className="hoot-input"
-              placeholder="Add custom allergen (e.g., Sesame)"
-              value={customAllergen}
-              onChange={(event) => setCustomAllergen(event.target.value)}
-            />
-            <button type="submit" className="hoot-btn-outline">
-              Add
-            </button>
-          </form>
-
-          <div
-            className="hoot-inline-note"
-            data-testid="settings-allergen-conflicts"
-          >
-            {conflictingItems.length === 0 ? (
-              <span>No tracked items conflict with your current allergen flags.</span>
-            ) : (
-              <span>
-                <strong className="tabular-nums">{conflictingItems.length}</strong>{" "}
-                tracked {conflictingItems.length === 1 ? "item" : "items"} flagged:{" "}
-                {conflictingItems.map((entry) => entry.item.name).join(", ")}.
-              </span>
-            )}
-          </div>
-        </section>
-
-        <section
-          className="hoot-settings-section"
-          aria-labelledby="settings-advanced-heading"
-        >
-          <div className="hoot-group-header">
-            <h2 id="settings-advanced-heading" className="hoot-group-title">
-              Prediction &amp; pattern tuning
-            </h2>
-            <span className="hoot-group-count">
-              {household.advancedMode ? "Advanced" : "Simple"}
-            </span>
-          </div>
 
           <div className="hoot-switch-row">
             <div className="hoot-switch-copy">
@@ -497,7 +349,7 @@ export function SettingsView() {
                 </label>
                 <select
                   id="settings-confidence-strictness"
-                  className="hoot-input"
+                  className="hoot-select"
                   value={household.confidenceStrictness}
                   onChange={(event) =>
                     updateSettings({
@@ -517,6 +369,87 @@ export function SettingsView() {
               </p>
             </div>
           )}
+        </section>
+
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-allergens-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-allergens-heading" className="hoot-group-title">
+              Dietary &amp; allergen flags
+            </h2>
+            <span className="hoot-group-count tabular-nums">
+              {household.restrictedAllergens.length} active
+            </span>
+          </div>
+
+          <div className="hoot-allergen-grid">
+            {COMMON_ALLERGENS.map((allergen) => {
+              const checked = restrictedKeySet.has(normalizeAllergenKey(allergen));
+              return (
+                <label key={allergen} className="hoot-checkbox-row hoot-allergen-option">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleAllergen(allergen)}
+                  />
+                  <span>{allergen}</span>
+                </label>
+              );
+            })}
+          </div>
+
+          {customRestrictedAllergens.length > 0 && (
+            <div className="hoot-chip-row">
+              {customRestrictedAllergens.map((allergen) => (
+                <button
+                  key={allergen}
+                  type="button"
+                  className="hoot-sample-chip is-active"
+                  aria-label={`Remove ${allergen} allergen flag`}
+                  onClick={() => toggleAllergen(allergen)}
+                >
+                  {allergen} ×
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form
+            className="hoot-inline-input-row"
+            onSubmit={handleAddCustomAllergen}
+          >
+            <label htmlFor="settings-custom-allergen" className="sr-only">
+              Add custom allergen
+            </label>
+            <input
+              id="settings-custom-allergen"
+              type="text"
+              className="hoot-input"
+              placeholder="Add custom allergen (e.g., Sesame)"
+              value={customAllergen}
+              onChange={(event) => setCustomAllergen(event.target.value)}
+            />
+            <button type="submit" className="hoot-btn-outline">
+              Add
+            </button>
+          </form>
+
+          <div
+            className="hoot-inline-note"
+            data-testid="settings-allergen-conflicts"
+          >
+            {conflictingItems.length === 0 ? (
+              <span>No tracked items conflict with your current allergen flags.</span>
+            ) : (
+              <span>
+                <strong className="tabular-nums">{conflictingItems.length}</strong>{" "}
+                tracked {conflictingItems.length === 1 ? "item" : "items"} flagged:{" "}
+                {conflictingItems.map((entry) => entry.item.name).join(", ")}.
+              </span>
+            )}
+          </div>
         </section>
 
         <section
@@ -587,6 +520,262 @@ export function SettingsView() {
               {dataStatus}
             </p>
           )}
+        </section>
+
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-profiles-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-profiles-heading" className="hoot-group-title">
+              Household &amp; user profiles
+            </h2>
+            <span className="hoot-group-count tabular-nums">
+              {household.members.length}{" "}
+              {household.members.length === 1 ? "member" : "members"}
+            </span>
+          </div>
+
+          <div
+            className="hoot-member-list"
+            data-testid="settings-member-list"
+          >
+            {household.members.map((member) => {
+              const isExpanded = expandedMemberId === member.id;
+              return (
+                <div
+                  key={member.id}
+                  className="hoot-member-card"
+                  data-testid={`settings-member-${member.id}`}
+                >
+                  <div className="hoot-member-row">
+                    <MemberAvatar
+                      name={member.name}
+                      avatarUrl={member.avatarUrl}
+                      preset={member.avatarPreset}
+                      size="md"
+                    />
+                    <input
+                      type="text"
+                      className="hoot-input"
+                      aria-label={`Member name for ${member.name}`}
+                      defaultValue={member.name}
+                      key={`${member.id}:${member.name}`}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.currentTarget.blur();
+                        } else if (event.key === "Escape") {
+                          event.currentTarget.value = member.name;
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      onBlur={(event) => {
+                        const nextName = event.target.value.trim();
+                        if (nextName && nextName !== member.name) {
+                          updateMember(member.id, { name: nextName });
+                        } else {
+                          event.target.value = member.name;
+                        }
+                      }}
+                    />
+                    <select
+                      aria-label={`Role for ${member.name}`}
+                      className="hoot-select"
+                      value={member.role}
+                      onChange={(event) =>
+                        updateMember(member.id, {
+                          role: event.target.value as MemberRole,
+                        })
+                      }
+                    >
+                      <option value="adult">Adult</option>
+                      <option value="child">Child</option>
+                    </select>
+                    <div className="hoot-member-row-actions">
+                      <button
+                        type="button"
+                        className={`hoot-btn-ghost${isExpanded ? " is-active" : ""}`}
+                        aria-expanded={isExpanded}
+                        aria-label={`Edit profile for ${member.name}`}
+                        onClick={() => {
+                          setAvatarError(null);
+                          setExpandedMemberId(isExpanded ? null : member.id);
+                        }}
+                      >
+                        Profile
+                      </button>
+                      <button
+                        type="button"
+                        className="hoot-btn-ghost"
+                        aria-label={`Remove ${member.name}`}
+                        onClick={() => removeMember(member.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div
+                      className="hoot-member-profile-panel"
+                      data-testid={`member-profile-panel-${member.id}`}
+                    >
+                      <div className="hoot-member-avatar-editor">
+                        <MemberAvatar
+                          name={member.name}
+                          avatarUrl={member.avatarUrl}
+                          preset={member.avatarPreset}
+                          size="lg"
+                        />
+                        <div className="hoot-member-avatar-controls">
+                          <label className="hoot-btn-outline hoot-avatar-upload-btn">
+                            <span>
+                              {member.avatarUrl ? "Change photo" : "Upload photo"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              aria-label={`Upload profile photo for ${member.name}`}
+                              onChange={(event) => {
+                                void handleAvatarUpload(member.id, event);
+                              }}
+                            />
+                          </label>
+                          {member.avatarUrl && (
+                            <button
+                              type="button"
+                              className="hoot-btn-ghost"
+                              onClick={() => {
+                                setAvatarError(null);
+                                updateMember(member.id, { avatarUrl: undefined });
+                              }}
+                            >
+                              Remove photo
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {avatarError && (
+                        <p className="hoot-inline-error" role="alert">
+                          {avatarError}
+                        </p>
+                      )}
+
+                      <div className="hoot-field">
+                        <span className="hoot-label">Badge color</span>
+                        <div
+                          className="hoot-chip-row"
+                          role="group"
+                          aria-label={`Badge color for ${member.name}`}
+                        >
+                          {MEMBER_AVATAR_PRESETS.map((preset) => {
+                            const selected = member.avatarPreset === preset;
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                className={`hoot-preset-chip${
+                                  selected ? " is-active" : ""
+                                }`}
+                                aria-pressed={selected}
+                                onClick={() =>
+                                  updateMember(member.id, { avatarPreset: preset })
+                                }
+                              >
+                                <span
+                                  className={`hoot-preset-dot is-${preset}`}
+                                  aria-hidden="true"
+                                />
+                                <span>{AVATAR_PRESET_LABELS[preset]}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="hoot-field">
+                        <label
+                          htmlFor={`member-note-${member.id}`}
+                          className="hoot-label"
+                        >
+                          Profile note for {member.name}
+                        </label>
+                        <input
+                          id={`member-note-${member.id}`}
+                          type="text"
+                          className="hoot-input"
+                          placeholder="e.g. Dairy-free, oat milk drinker"
+                          defaultValue={member.dietaryNote ?? ""}
+                          key={`${member.id}:note:${member.dietaryNote ?? ""}`}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.currentTarget.blur();
+                            } else if (event.key === "Escape") {
+                              event.currentTarget.value = member.dietaryNote ?? "";
+                              event.currentTarget.blur();
+                            }
+                          }}
+                          onBlur={(event) => {
+                            const trimmed = event.target.value.trim();
+                            if (trimmed !== (member.dietaryNote ?? "")) {
+                              updateMember(member.id, {
+                                dietaryNote: trimmed || undefined,
+                              });
+                            } else {
+                              event.target.value = member.dietaryNote ?? "";
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <form className="hoot-member-add" onSubmit={handleAddMember}>
+            <div className="hoot-field">
+              <label htmlFor="settings-new-member-name" className="hoot-label">
+                New member name
+              </label>
+              <input
+                id="settings-new-member-name"
+                type="text"
+                className="hoot-input"
+                placeholder="e.g. Jordan"
+                value={newMemberName}
+                onChange={(event) => setNewMemberName(event.target.value)}
+              />
+            </div>
+
+            <div className="hoot-field">
+              <label htmlFor="settings-new-member-role" className="hoot-label">
+                New member role
+              </label>
+              <select
+                id="settings-new-member-role"
+                className="hoot-select"
+                value={newMemberRole}
+                onChange={(event) =>
+                  setNewMemberRole(event.target.value as MemberRole)
+                }
+              >
+                <option value="adult">Adult</option>
+                <option value="child">Child</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="hoot-btn-outline"
+              disabled={!newMemberName.trim()}
+            >
+              Add member
+            </button>
+          </form>
         </section>
       </div>
     </section>

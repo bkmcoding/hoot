@@ -242,4 +242,60 @@ describe("PlanningView & SettingsView", () => {
     fireEvent.click(screen.getByRole("button", { name: /delete batch weekend run/i }));
     expect(screen.getByTestId("harness-batch-count").textContent).toBe("0");
   });
+
+  it("organizes Settings into 2x2 quadrants with Household & user profiles in bottom-right and supports per-user profile customization", async () => {
+    const { container } = renderWithRoute("settings");
+
+    const sectionHeadings = Array.from(
+      container.querySelectorAll(".hoot-settings-sections > section h2")
+    ).map((h) => h.textContent?.trim());
+    expect(sectionHeadings).toEqual([
+      "Prediction & restock window",
+      "Dietary & allergen flags",
+      "Data management",
+      "Household & user profiles",
+    ]);
+
+    const profileBtn = screen.getByRole("button", {
+      name: /edit profile for alex/i,
+    });
+    expect(profileBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(profileBtn);
+    expect(profileBtn).toHaveAttribute("aria-expanded", "true");
+
+    const panel = screen.getByTestId("member-profile-panel-member-alex");
+    expect(panel).toBeInTheDocument();
+
+    const clayPresetBtn = within(panel).getByRole("button", { name: /clay/i });
+    fireEvent.click(clayPresetBtn);
+    expect(clayPresetBtn).toHaveAttribute("aria-pressed", "true");
+
+    const noteInput = within(panel).getByLabelText(
+      /profile note for alex/i
+    ) as HTMLInputElement;
+    fireEvent.change(noteInput, { target: { value: "Prefers oat milk" } });
+    fireEvent.blur(noteInput);
+    expect(noteInput.value).toBe("Prefers oat milk");
+
+    const fileInput = within(panel).getByLabelText(
+      /upload profile photo for alex/i
+    ) as HTMLInputElement;
+    const png = new File([new Uint8Array([137, 80, 78, 71])], "alex.png", {
+      type: "image/png",
+    });
+    fireEvent.change(fileInput, { target: { files: [png] } });
+
+    const removePhotoBtn = await within(panel).findByRole("button", {
+      name: /remove photo/i,
+    });
+    expect(removePhotoBtn).toBeInTheDocument();
+    expect(
+      screen.getByTestId("settings-member-member-alex").querySelector("img")
+    ).not.toBeNull();
+
+    fireEvent.click(removePhotoBtn);
+    expect(
+      screen.getByTestId("settings-member-member-alex").querySelector("img")
+    ).toBeNull();
+  });
 });

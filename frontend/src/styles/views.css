@@ -2574,11 +2574,119 @@
   color: var(--ink-primary);
 }
 
+.hoot-member-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .hoot-member-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px auto;
+  grid-template-columns: auto minmax(0, 1fr) 94px auto;
   gap: var(--space-2);
   align-items: center;
+}
+
+.hoot-member-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hoot-member-row-actions .hoot-btn-ghost {
+  padding: 0 var(--space-2);
+}
+
+.hoot-member-row-actions .hoot-btn-ghost.is-active {
+  background-color: var(--sage-pale);
+  color: var(--sage-active);
+  font-weight: 600;
+}
+
+.hoot-member-profile-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-quiet);
+}
+
+.hoot-member-avatar-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.hoot-member-avatar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hoot-avatar-upload-btn {
+  cursor: pointer;
+}
+
+.hoot-avatar-upload-btn:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.hoot-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-paper);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.hoot-preset-chip.is-active {
+  border-color: var(--sage);
+  background-color: var(--sage-pale);
+  color: var(--sage-active);
+  font-weight: 600;
+}
+
+.hoot-preset-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+}
+
+.hoot-preset-dot.is-sage {
+  background-color: var(--sage);
+}
+
+.hoot-preset-dot.is-amber {
+  background-color: var(--urgency-soon-rail);
+}
+
+.hoot-preset-dot.is-slate {
+  background-color: var(--urgency-watch-rail);
+}
+
+.hoot-preset-dot.is-clay {
+  background-color: var(--urgency-overdue-rail);
+}
+
+.hoot-preset-dot.is-ledger {
+  background-color: var(--ink-soft);
+}
+
+.hoot-inline-error {
+  font-size: 0.8125rem;
+  color: var(--urgency-overdue-ink);
 }
 
 .hoot-member-add {
@@ -2697,18 +2805,29 @@
   gap: var(--space-2);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 639px) {
   .hoot-settings-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hoot-member-row,
+  .hoot-member-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .hoot-member-row-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+
+  .hoot-member-row-actions .hoot-btn-ghost {
+    min-height: var(--touch-target);
+  }
+
   .hoot-member-add {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
   }
 
-  .hoot-member-row .hoot-btn-ghost,
   .hoot-member-add .hoot-btn-outline {
     min-height: var(--touch-target);
   }
@@ -2717,6 +2836,10 @@
 @media (min-width: 768px) {
   .hoot-allergen-option {
     min-height: 38px;
+  }
+
+  .hoot-preset-chip {
+    min-height: 34px;
   }
 
   .hoot-range {
