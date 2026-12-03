@@ -69,8 +69,8 @@ function TodayItemRow({
   const { household, snoozeItem, upsertItem } = useHootStore();
 
   const depletion = depletionFor(item, pred, referenceDate);
-  const assignedMemberName = item.assignedToMemberId
-    ? household.members.find((m) => m.id === item.assignedToMemberId)?.name
+  const assignedMember = item.assignedToMemberId
+    ? household.members.find((m) => m.id === item.assignedToMemberId)
     : undefined;
 
   return (
@@ -96,7 +96,9 @@ function TodayItemRow({
           <ItemMetaBadges
             aisle={item.aisle ?? item.category}
             store={item.preferredStore}
-            member={assignedMemberName}
+            member={assignedMember?.name}
+            memberAvatarUrl={assignedMember?.avatarUrl}
+            memberAvatarPreset={assignedMember?.avatarPreset}
           />
           <AllergenBadge conflicts={conflicts} />
         </button>

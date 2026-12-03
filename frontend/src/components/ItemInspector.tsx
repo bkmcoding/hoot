@@ -346,19 +346,24 @@ export function ItemInspector() {
           )}
         </div>
         <h2 className="hoot-inspector-title">{selectedItem.name}</h2>
-        <ItemMetaBadges
-          brand={profile?.brand}
-          aisle={selectedItem.aisle ?? selectedItem.category}
-          store={selectedItem.preferredStore}
-          member={
-            selectedItem.assignedToMemberId
-              ? household.members.find(
-                  (m) => m.id === selectedItem.assignedToMemberId
-                )?.name
-              : undefined
-          }
-          specs={[`${selectedItem.standardPackUnits} ${selectedItem.unit}`]}
-        />
+        {(() => {
+          const assignedMember = selectedItem.assignedToMemberId
+            ? household.members.find(
+                (m) => m.id === selectedItem.assignedToMemberId
+              )
+            : undefined;
+          return (
+            <ItemMetaBadges
+              brand={profile?.brand}
+              aisle={selectedItem.aisle ?? selectedItem.category}
+              store={selectedItem.preferredStore}
+              member={assignedMember?.name}
+              memberAvatarUrl={assignedMember?.avatarUrl}
+              memberAvatarPreset={assignedMember?.avatarPreset}
+              specs={[`${selectedItem.standardPackUnits} ${selectedItem.unit}`]}
+            />
+          );
+        })()}
       </header>
 
       <div className="hoot-inspector-actions">

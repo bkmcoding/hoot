@@ -1,8 +1,13 @@
+import type { MemberAvatarPreset } from "../domain/types";
+import { MemberAvatar } from "./MemberAvatar";
+
 export interface ItemMetaBadgesProps {
   brand?: string;
   aisle?: string;
   store?: string;
   member?: string;
+  memberAvatarUrl?: string;
+  memberAvatarPreset?: MemberAvatarPreset;
   specs?: Array<string | null | undefined>;
 }
 
@@ -15,6 +20,8 @@ export function ItemMetaBadges({
   aisle,
   store,
   member,
+  memberAvatarUrl,
+  memberAvatarPreset,
   specs = [],
 }: ItemMetaBadgesProps) {
   const cleanSpecs = specs.filter(
@@ -34,7 +41,13 @@ export function ItemMetaBadges({
       )}
       {member && (
         <span className="hoot-meta-chip is-member" title={`Assigned to: ${member}`}>
-          For {member}
+          <MemberAvatar
+            name={member}
+            avatarUrl={memberAvatarUrl}
+            preset={memberAvatarPreset}
+            size="xs"
+          />
+          <span>For {member}</span>
         </span>
       )}
       {store && (
