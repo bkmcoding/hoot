@@ -118,6 +118,7 @@ export interface HootStoreValue {
   setActiveBatch: (batchId: string | null) => void;
   updateSettings: (patch: Partial<HouseholdConfig>) => void;
   addMember: (name: string, role: MemberRole) => HouseholdMember | null;
+  setActiveMember: (memberId: string | null) => void;
   updateMember: (
     memberId: string,
     patch: Partial<
@@ -549,6 +550,14 @@ export function HootProvider({
       const sanitized = sanitizeMembers(candidateMembers) ?? [];
       const counts = countMemberRoles(sanitized);
       const validIds = new Set(sanitized.map((member) => member.id));
+      const candidateActive =
+        restHouseholdPatch?.activeMemberId !== undefined
+          ? restHouseholdPatch.activeMemberId
+          : current.household.activeMemberId;
+      const nextActiveMemberId =
+        candidateActive && validIds.has(candidateActive)
+          ? candidateActive
+          : sanitized[0]?.id ?? null;
       const nowIso = toISODate(refDate);
       let itemsChanged = false;
       const nextItems = current.items.map((item) => {
@@ -569,6 +578,7 @@ export function HootProvider({
           ...current.household,
           ...restHouseholdPatch,
           members: sanitized,
+          activeMemberId: nextActiveMemberId,
           adults: counts.adults,
           children: counts.children,
         },
@@ -654,6 +664,25 @@ export function HootProvider({
       commitState(buildMemberUpdatedState(current, nextMembers));
     },
     [buildMemberUpdatedState, commitState]
+  );
+
+  const setActiveMember = useCallback(
+    (memberId: string | null) => {
+      const current = stateRef.current;
+      const resolved =
+        memberId &&
+        current.household.members.some((member) => member.id === memberId)
+          ? memberId
+          : current.household.members[0]?.id ?? null;
+      commitState({
+        ...current,
+        household: {
+          ...current.household,
+          activeMemberId: resolved,
+        },
+      });
+    },
+    [commitState]
   );
 
   const removeMember = useCallback(
@@ -872,6 +901,7 @@ export function HootProvider({
       setActiveBatch,
       updateSettings,
       addMember,
+      setActiveMember,
       updateMember,
       removeMember,
       upsertItem,
@@ -908,6 +938,7 @@ export function HootProvider({
       setActiveBatch,
       updateSettings,
       addMember,
+      setActiveMember,
       updateMember,
       removeMember,
       upsertItem,

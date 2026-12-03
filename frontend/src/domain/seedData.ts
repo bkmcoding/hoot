@@ -21,6 +21,7 @@ export function createDefaultHousehold(): HouseholdConfig {
       { id: "member-sam", name: "Sam", role: "adult", avatarPreset: "slate" },
       { id: "member-maya", name: "Maya", role: "child", avatarPreset: "amber" },
     ],
+    activeMemberId: "member-alex",
     adults: 2,
     children: 1,
     leadTimeBufferDays: 2,

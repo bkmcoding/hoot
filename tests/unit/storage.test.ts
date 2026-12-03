@@ -268,5 +268,16 @@ describe("storage", () => {
       { id: "m2", name: "Sam", role: "adult" },
       { id: "m3", name: "Maya", role: "child" },
     ]);
+    expect(loaded.household.activeMemberId).toBe("m1");
+
+    const badActive = {
+      ...withProfiles,
+      household: {
+        ...withProfiles.household,
+        activeMemberId: "member-deleted",
+      },
+    };
+    window.localStorage.setItem(HOOT_STORAGE_KEY, JSON.stringify(badActive));
+    expect(loadState(ref).household.activeMemberId).toBe("m1");
   });
 });

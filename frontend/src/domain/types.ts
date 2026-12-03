@@ -94,6 +94,7 @@ export interface HouseholdMember {
 
 export interface HouseholdConfig {
   members: HouseholdMember[];
+  activeMemberId?: string | null;
   adults: number;
   children: number;
   leadTimeBufferDays: number;

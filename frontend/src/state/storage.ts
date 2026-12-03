@@ -168,6 +168,12 @@ export function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
   const counts = countMemberRoles(members);
   const adults = counts.adults;
   const children = counts.children;
+  const rawActiveId =
+    typeof raw.activeMemberId === "string" ? raw.activeMemberId.trim() : "";
+  const activeMemberId =
+    rawActiveId && members.some((member) => member.id === rawActiveId)
+      ? rawActiveId
+      : members[0]?.id ?? null;
 
   const leadTimeBufferDays =
     typeof raw.leadTimeBufferDays === "number" &&
@@ -185,6 +191,7 @@ export function sanitizeHousehold(raw: unknown): HouseholdConfig | null {
 
   return {
     members,
+    activeMemberId,
     adults,
     children,
     leadTimeBufferDays,

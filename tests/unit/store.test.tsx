@@ -420,6 +420,44 @@ describe("useHootStore & HootProvider", () => {
     expect(screen.getByTestId("alex-note").textContent).toBe("");
     expect(screen.getByTestId("alex-preset").textContent).toBe("");
   });
+
+  it("switches activeMemberId via setActiveMember and falls back when active member is removed", () => {
+    function ActiveMemberHarness() {
+      const store = useHootStore();
+      return (
+        <div>
+          <span data-testid="active-member-id">
+            {store.household.activeMemberId ?? ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => store.setActiveMember("member-maya")}
+          >
+            switch-maya
+          </button>
+          <button
+            type="button"
+            onClick={() => store.removeMember("member-maya")}
+          >
+            delete-maya
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <ActiveMemberHarness />
+      </HootProvider>
+    );
+
+    expect(screen.getByTestId("active-member-id").textContent).toBe("member-alex");
+    fireEvent.click(screen.getByRole("button", { name: "switch-maya" }));
+    expect(screen.getByTestId("active-member-id").textContent).toBe("member-maya");
+
+    fireEvent.click(screen.getByRole("button", { name: "delete-maya" }));
+    expect(screen.getByTestId("active-member-id").textContent).toBe("member-alex");
+  });
 });
 
 describe("BrandMark & AppShell", () => {
