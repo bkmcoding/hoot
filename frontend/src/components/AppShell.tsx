@@ -325,13 +325,12 @@ export function AppShell({ children }: AppShellProps) {
           {renderProfilePopover("rail")}
 
           <div className="hoot-account-dock" data-testid="rail-account-dock">
-            <button
+              <button
               type="button"
               className="hoot-account-trigger"
               data-testid="profile-menu-trigger"
               aria-expanded={profileMenuOrigin === "rail"}
               aria-haspopup="dialog"
-              aria-label={`Profile menu for ${activeMember?.name ?? "Household"}`}
               onClick={() =>
                 setProfileMenuOrigin((cur) => (cur === "rail" ? null : "rail"))
               }
@@ -354,6 +353,7 @@ export function AppShell({ children }: AppShellProps) {
                     : "Shared"}
                 </span>
               </span>
+              <span className="sr-only">Switch household profile</span>
             </button>
 
             <button

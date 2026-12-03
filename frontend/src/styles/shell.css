@@ -538,11 +538,12 @@
 }
 
 .hoot-profile-popover {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + var(--space-2));
+  position: fixed;
+  left: var(--space-3);
+  bottom: 74px;
   z-index: 55;
-  width: 248px;
+  width: 256px;
+  max-width: calc(100vw - var(--space-6));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -553,7 +554,15 @@
   box-shadow: var(--shadow-popover);
 }
 
+@media (min-width: 1024px) {
+  .hoot-profile-popover:not(.is-mobile) {
+    left: var(--space-4);
+    bottom: 78px;
+  }
+}
+
 .hoot-profile-popover.is-mobile {
+  position: absolute;
   left: auto;
   right: 0;
   bottom: auto;
