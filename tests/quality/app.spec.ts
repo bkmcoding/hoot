@@ -25,6 +25,10 @@ const MOBILE_ROUTES = [
 ] as const;
 
 async function navigateViaShell(page: Page, label: string, isDesktop: boolean) {
+  if (isDesktop && label === "Settings") {
+    await page.getByTestId("rail-settings-button").click();
+    return;
+  }
   const nav = isDesktop
     ? page.getByRole("navigation", { name: "Primary" })
     : page.getByRole("navigation", { name: "Mobile navigation" });
@@ -202,6 +206,18 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
         page,
         `${viewport.name} -> settings-with-profile-panel`
       );
+
+      if (viewport.isDesktop) {
+        const dock = page.getByTestId("rail-account-dock");
+        await expect(dock).toBeVisible();
+        await dock.getByTestId("profile-menu-trigger").click();
+        await expect(page.getByTestId("profile-menu-popover")).toBeVisible();
+        await assertCleanLayoutAndA11y(
+          page,
+          `${viewport.name} -> desktop-profile-popover`
+        );
+        await page.keyboard.press("Escape");
+      }
     });
   }
 });

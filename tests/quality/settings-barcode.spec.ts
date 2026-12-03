@@ -86,9 +86,7 @@ test.describe("Barcode lookup and Settings rules", () => {
   }) => {
     await page.goto("/");
 
-    const settingsNavBtn = page
-      .locator("nav:visible")
-      .getByRole("button", { name: /^Settings/ });
+    const settingsNavBtn = page.getByRole("button", { name: /^Settings$/ });
     await settingsNavBtn.click();
     await expect(
       page.getByRole("heading", { level: 1, name: "Settings" })
@@ -139,6 +137,23 @@ test.describe("Barcode lookup and Settings rules", () => {
     // Verify Household & user profiles sits in bottom-right of desktop Settings and persists profile options
     const viewport = page.viewportSize();
     if (viewport && viewport.width >= 1024) {
+      const dock = page.getByTestId("rail-account-dock");
+      const dockBox = await dock.boundingBox();
+      const profileBox = await dock.getByTestId("profile-menu-trigger").boundingBox();
+      const gearBox = await dock.getByTestId("rail-settings-button").boundingBox();
+      expect(dockBox).not.toBeNull();
+      expect(profileBox).not.toBeNull();
+      expect(gearBox).not.toBeNull();
+      expect(dockBox!.x).toBeLessThan(100);
+      expect(dockBox!.y).toBeGreaterThan(viewport.height - 140);
+      expect(gearBox!.x).toBeGreaterThan(profileBox!.x);
+
+      await dock.getByTestId("profile-menu-trigger").click();
+      const popover = page.getByTestId("profile-menu-popover");
+      await expect(popover).toBeVisible();
+      await popover.getByRole("button", { name: /Maya/ }).click();
+      await expect(dock.getByTestId("profile-menu-trigger")).toContainText("Maya");
+
       const bounds = await page.evaluate(() => {
         const sections = Array.from(
           document.querySelectorAll(".hoot-settings-sections > section")
@@ -183,10 +198,7 @@ test.describe("Barcode lookup and Settings rules", () => {
     ).toBeVisible();
 
     await page.reload();
-    await page
-      .locator("nav:visible")
-      .getByRole("button", { name: /^Settings/ })
-      .click();
+    await page.getByRole("button", { name: /^Settings$/ }).click();
     await page.getByRole("button", { name: "Edit profile for Alex" }).click();
     await expect(
       page.getByTestId("member-profile-panel-member-alex").getByLabel("Profile note for Alex")
