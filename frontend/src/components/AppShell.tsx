@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useHootStore, type HootRoute } from "../state/useHootStore";
 import { BrandMark } from "./BrandMark";
+import { MemberAvatar } from "./MemberAvatar";
 
 interface NavItem {
   id: HootRoute;
@@ -13,7 +14,6 @@ const DESKTOP_NAV: NavItem[] = [
   { id: "shop", label: "Shop" },
   { id: "catalog", label: "Catalog" },
   { id: "planning", label: "Planning" },
-  { id: "settings", label: "Settings" },
 ];
 
 const MOBILE_NAV: NavItem[] = [
@@ -22,6 +22,20 @@ const MOBILE_NAV: NavItem[] = [
   { id: "catalog", label: "Catalog" },
   { id: "settings", label: "Settings" },
 ];
+
+function SettingsGearIcon() {
+  return (
+    <svg className="hoot-tab-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="2.75" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M10 3.2V4.7M10 15.3V16.8M16.8 10H15.3M4.7 10H3.2M14.8 5.2L13.7 6.3M6.3 13.7L5.2 14.8M14.8 14.8L13.7 13.7M6.3 6.3L5.2 5.2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function NavIcon({ route }: { route: HootRoute }) {
   switch (route) {
@@ -55,14 +69,7 @@ function NavIcon({ route }: { route: HootRoute }) {
         </svg>
       );
     case "settings":
-      return (
-        <svg className="hoot-tab-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M4 6H16M4 10H16M4 14H16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="7.5" cy="6" r="1.5" fill="var(--bg-paper)" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="12.5" cy="10" r="1.5" fill="var(--bg-paper)" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="8.5" cy="14" r="1.5" fill="var(--bg-paper)" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      );
+      return <SettingsGearIcon />;
   }
 }
 
@@ -73,18 +80,64 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const {
     items,
+    household,
     predictionsById,
     inCartSession,
     activeRoute,
     setActiveRoute,
     setSelectedItemId,
+    setActiveMember,
     openAddDialog,
     toast,
     dismissToast,
     undoLast,
   } = useHootStore();
 
+  const [profileMenuOrigin, setProfileMenuOrigin] = useState<
+    "rail" | "mobile" | null
+  >(null);
+  const profileMenuOpen = profileMenuOrigin !== null;
+  const railFooterRef = useRef<HTMLDivElement | null>(null);
+  const mobileProfileRef = useRef<HTMLDivElement | null>(null);
+
+  const activeMember = useMemo(
+    () =>
+      household.members.find(
+        (member) => member.id === household.activeMemberId
+      ) ??
+      household.members[0] ??
+      null,
+    [household.activeMemberId, household.members]
+  );
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (
+        railFooterRef.current?.contains(target) ||
+        mobileProfileRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setProfileMenuOrigin(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setProfileMenuOrigin(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
   const navigateTo = (route: HootRoute) => {
+    setProfileMenuOrigin(null);
     setSelectedItemId(null);
     setActiveRoute(route);
   };
@@ -110,17 +163,121 @@ export function AppShell({ children }: AppShellProps) {
     return null;
   };
 
+  const renderProfilePopover = (origin: "rail" | "mobile") => {
+    if (profileMenuOrigin !== origin) return null;
+    const isMobile = origin === "mobile";
+    return (
+      <div
+        className={`hoot-profile-popover${isMobile ? " is-mobile" : ""}`}
+        data-testid="profile-menu-popover"
+        role="dialog"
+        aria-label="Account profile menu"
+      >
+        <div className="hoot-profile-popover-head">
+          <MemberAvatar
+            name={activeMember?.name ?? "Household"}
+            avatarUrl={activeMember?.avatarUrl}
+            preset={activeMember?.avatarPreset}
+            size="md"
+          />
+          <div className="hoot-profile-popover-info">
+            <span className="hoot-profile-popover-name">
+              {activeMember?.name ?? "Household"}
+            </span>
+            <span className="hoot-profile-popover-role">
+              {activeMember
+                ? activeMember.role === "child"
+                  ? "Child profile"
+                  : "Adult profile"
+                : "Shared household"}
+            </span>
+            {activeMember?.dietaryNote && (
+              <span className="hoot-profile-popover-note">
+                {activeMember.dietaryNote}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="hoot-profile-popover-section">
+          <span className="hoot-profile-popover-label">Switch profile</span>
+          <div className="hoot-profile-switcher-list">
+            {household.members.map((member) => {
+              const isActive = member.id === activeMember?.id;
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  className={`hoot-profile-switcher-btn${isActive ? " is-active" : ""}`}
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setActiveMember(member.id);
+                    setProfileMenuOrigin(null);
+                  }}
+                >
+                  <MemberAvatar
+                    name={member.name}
+                    avatarUrl={member.avatarUrl}
+                    preset={member.avatarPreset}
+                    size="sm"
+                  />
+                  <span className="hoot-profile-switcher-name">{member.name}</span>
+                  {isActive && (
+                    <span className="hoot-profile-switcher-badge">Active</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="hoot-profile-popover-foot">
+          <button
+            type="button"
+            className="hoot-btn-outline hoot-profile-manage-btn"
+            onClick={() => navigateTo("settings")}
+          >
+            Manage profiles
+          </button>
+          <span className="hoot-profile-login-hint">
+            Local profile · Sign-in coming later
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="hoot-shell">
       <header className="hoot-mobile-header">
         <BrandMark size="sm" onClick={() => navigateTo("today")} />
-        <button
-          type="button"
-          className="hoot-add-trigger"
-          onClick={() => openAddDialog()}
-        >
-          + Add / Scan
-        </button>
+        <div className="hoot-mobile-header-actions" ref={mobileProfileRef}>
+          <button
+            type="button"
+            className="hoot-add-trigger"
+            onClick={() => openAddDialog()}
+          >
+            + Add / Scan
+          </button>
+          <button
+            type="button"
+            className="hoot-mobile-profile-btn"
+            aria-label={`Profile menu for ${activeMember?.name ?? "Household"}`}
+            aria-expanded={profileMenuOrigin === "mobile"}
+            aria-haspopup="dialog"
+            onClick={() =>
+              setProfileMenuOrigin((cur) => (cur === "mobile" ? null : "mobile"))
+            }
+          >
+            <MemberAvatar
+              name={activeMember?.name ?? "Household"}
+              avatarUrl={activeMember?.avatarUrl}
+              preset={activeMember?.avatarPreset}
+              size="sm"
+            />
+          </button>
+          {renderProfilePopover("mobile")}
+        </div>
       </header>
 
       <aside className="hoot-rail" aria-label="Workspace navigation">
@@ -160,8 +317,57 @@ export function AppShell({ children }: AppShellProps) {
           })}
         </nav>
 
-        <div className="hoot-rail-footer">
-          <span className="tabular-nums">{items.length}</span> household items
+        <div className="hoot-rail-footer" ref={railFooterRef}>
+          <div className="hoot-rail-count tabular-nums">
+            {items.length} household items
+          </div>
+
+          {renderProfilePopover("rail")}
+
+          <div className="hoot-account-dock" data-testid="rail-account-dock">
+            <button
+              type="button"
+              className="hoot-account-trigger"
+              data-testid="profile-menu-trigger"
+              aria-expanded={profileMenuOrigin === "rail"}
+              aria-haspopup="dialog"
+              aria-label={`Profile menu for ${activeMember?.name ?? "Household"}`}
+              onClick={() =>
+                setProfileMenuOrigin((cur) => (cur === "rail" ? null : "rail"))
+              }
+            >
+              <MemberAvatar
+                name={activeMember?.name ?? "Household"}
+                avatarUrl={activeMember?.avatarUrl}
+                preset={activeMember?.avatarPreset}
+                size="sm"
+              />
+              <span className="hoot-account-meta">
+                <span className="hoot-account-name">
+                  {activeMember?.name ?? "Household"}
+                </span>
+                <span className="hoot-account-sub">
+                  {activeMember
+                    ? activeMember.role === "child"
+                      ? "Child"
+                      : "Adult"
+                    : "Shared"}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="hoot-rail-settings-btn"
+              data-testid="rail-settings-button"
+              aria-label="Settings"
+              title="Settings"
+              aria-current={activeRoute === "settings" ? "page" : undefined}
+              onClick={() => navigateTo("settings")}
+            >
+              <SettingsGearIcon />
+            </button>
+          </div>
         </div>
       </aside>
 

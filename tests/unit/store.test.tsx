@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AppShell } from "../../frontend/src/components/AppShell";
 import { BrandMark } from "../../frontend/src/components/BrandMark";
@@ -518,5 +518,53 @@ describe("BrandMark & AppShell", () => {
     expect(undoBtn).toBeInTheDocument();
     fireEvent.click(undoBtn);
     expect(screen.queryByRole("button", { name: /^undo$/i })).toBeNull();
+  });
+
+  it("separates bottom-left Profile switcher menu from Settings gear button like Discord", () => {
+    function RouteProbe() {
+      const { activeRoute, household } = useHootStore();
+      return (
+        <div>
+          <span data-testid="probe-route">{activeRoute}</span>
+          <span data-testid="probe-active-member">
+            {household.activeMemberId ?? ""}
+          </span>
+        </div>
+      );
+    }
+
+    render(
+      <HootProvider referenceDate={REF_DATE}>
+        <AppShell>
+          <RouteProbe />
+        </AppShell>
+      </HootProvider>
+    );
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(primaryNav).queryByRole("button", { name: /^settings$/i })).toBeNull();
+
+    const dock = screen.getByTestId("rail-account-dock");
+    const profileTrigger = within(dock).getByTestId("profile-menu-trigger");
+    const settingsGear = within(dock).getByTestId("rail-settings-button");
+
+    expect(profileTrigger).toHaveTextContent("Alex");
+    expect(settingsGear).toHaveAttribute("aria-label", "Settings");
+
+    // Clicking Profile opens separate switcher popover without leaving current route
+    fireEvent.click(profileTrigger);
+    const popover = screen.getByTestId("profile-menu-popover");
+    expect(popover).toBeInTheDocument();
+    expect(screen.getByTestId("probe-route").textContent).toBe("today");
+
+    fireEvent.click(within(popover).getByRole("button", { name: /maya/i }));
+    expect(screen.getByTestId("probe-active-member").textContent).toBe("member-maya");
+    expect(profileTrigger).toHaveTextContent("Maya");
+    expect(screen.queryByTestId("profile-menu-popover")).toBeNull();
+
+    // Clicking the separate Settings gear navigates to Settings
+    fireEvent.click(settingsGear);
+    expect(screen.getByTestId("probe-route").textContent).toBe("settings");
+    expect(settingsGear).toHaveAttribute("aria-current", "page");
   });
 });

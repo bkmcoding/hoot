@@ -70,6 +70,30 @@
   border-radius: var(--radius-control);
 }
 
+.hoot-mobile-header-actions {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hoot-mobile-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-paper);
+}
+
+.hoot-mobile-profile-btn:hover {
+  background-color: var(--bg-quiet);
+  border-color: var(--border-control);
+}
+
 .hoot-add-trigger {
   display: inline-flex;
   align-items: center;
@@ -377,11 +401,93 @@
   }
 
   .hoot-rail-footer {
+    position: relative;
     margin-top: auto;
-    padding: var(--space-3) var(--space-2) 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
     border-top: 1px solid var(--border-hairline);
-    font-size: 0.8125rem;
+  }
+
+  .hoot-rail-count {
+    padding: 0 var(--space-1);
+    font-size: 0.75rem;
     color: var(--ink-faint);
+  }
+
+  .hoot-account-dock {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 4px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-paper);
+  }
+
+  .hoot-account-trigger {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-tag);
+    background: transparent;
+    color: var(--ink-primary);
+    text-align: left;
+  }
+
+  .hoot-account-trigger:hover,
+  .hoot-account-trigger[aria-expanded="true"] {
+    background-color: var(--bg-quiet);
+  }
+
+  .hoot-account-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .hoot-account-name {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hoot-account-sub {
+    font-size: 0.6875rem;
+    color: var(--ink-faint);
+  }
+
+  .hoot-rail-settings-btn {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-tag);
+    background: transparent;
+    color: var(--ink-soft);
+  }
+
+  .hoot-rail-settings-btn:hover {
+    background-color: var(--bg-quiet);
+    color: var(--ink-primary);
+  }
+
+  .hoot-rail-settings-btn[aria-current="page"] {
+    background-color: var(--sage-pale);
+    color: var(--sage-active);
   }
 
   .hoot-workspace {
@@ -428,5 +534,138 @@
   .hoot-paper-surface {
     padding: var(--space-6);
     min-height: calc(100dvh - (var(--space-5) * 2));
+  }
+}
+
+.hoot-profile-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: 55;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
+}
+
+.hoot-profile-popover.is-mobile {
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + var(--space-1));
+  width: min(268px, calc(100vw - var(--space-6)));
+}
+
+.hoot-profile-popover-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hoot-profile-popover-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hoot-profile-popover-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.hoot-profile-popover-role,
+.hoot-profile-popover-note {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.hoot-profile-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hoot-profile-popover-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.hoot-profile-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hoot-profile-switcher-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 4px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-tag);
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.hoot-profile-switcher-btn:hover {
+  background-color: var(--bg-quiet);
+}
+
+.hoot-profile-switcher-btn.is-active {
+  background-color: var(--sage-pale);
+  color: var(--sage-active);
+  font-weight: 600;
+}
+
+.hoot-profile-switcher-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hoot-profile-switcher-badge {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--sage-active);
+}
+
+.hoot-profile-popover-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.hoot-profile-manage-btn {
+  width: 100%;
+}
+
+.hoot-profile-login-hint {
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .hoot-profile-switcher-btn {
+    min-height: var(--touch-target);
   }
 }
