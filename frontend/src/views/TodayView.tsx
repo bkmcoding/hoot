@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DueBar } from "../components/DueBar";
 import {
   AllergenBadge,
@@ -48,7 +48,7 @@ interface TodayRowProps {
   refYear: number;
   isSelected: boolean;
   inCart: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
   onLog: (id: string) => void;
   onSnooze: (id: string) => void;
   onToggleCart: (id: string) => void;
@@ -83,7 +83,7 @@ function TodayItemRow({
           type="button"
           className="hoot-stream-select"
           aria-pressed={isSelected}
-          onClick={() => onSelect(item.id)}
+          onClick={() => onSelect(isSelected ? null : item.id)}
         >
           <div className="hoot-stream-title-line">
             <span className={getUrgencyTagClass(pred.zone)}>
@@ -207,6 +207,15 @@ function TodayItemRow({
   );
 }
 
+const INSPECTOR_TRANSITION_MS = 240;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return true;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function TodayView() {
   const {
     items,
@@ -216,6 +225,7 @@ export function TodayView() {
     referenceDate,
     selectedItemId,
     setSelectedItemId,
+    addDialogPrefill,
     logPurchase,
     snoozeItem,
     toggleCart,
@@ -226,6 +236,7 @@ export function TodayView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showWatchUpfront, setShowWatchUpfront] = useState(false);
   const [onTrackExpanded, setOnTrackExpanded] = useState(false);
+  const isAddDialogOpen = Boolean(addDialogPrefill);
 
   const refYear = referenceDate.getFullYear();
   const trimmedQuery = searchQuery.trim();
@@ -281,14 +292,80 @@ export function TodayView() {
   const dueTotal = overdue.length + dueSoon.length;
   const showOnTrackList = isSearching || onTrackExpanded;
 
-  const hasSelection = useMemo(
-    () => Boolean(selectedItemId && items.some((item) => item.id === selectedItemId)),
+  const selectedItem = useMemo(
+    () =>
+      selectedItemId
+        ? items.find((item) => item.id === selectedItemId) ?? null
+        : null,
     [items, selectedItemId]
   );
 
+  const [renderedItemId, setRenderedItemId] = useState<string | null>(
+    selectedItem?.id ?? null
+  );
+
+  useEffect(() => {
+    if (selectedItem) {
+      setRenderedItemId(selectedItem.id);
+      return;
+    }
+
+    if (!renderedItemId) {
+      return;
+    }
+
+    const stillExists = items.some((item) => item.id === renderedItemId);
+    if (!stillExists || prefersReducedMotion()) {
+      setRenderedItemId(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setRenderedItemId(null);
+    }, INSPECTOR_TRANSITION_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [items, renderedItemId, selectedItem]);
+
+  const renderedItem = useMemo(
+    () =>
+      renderedItemId
+        ? items.find((item) => item.id === renderedItemId) ?? null
+        : null,
+    [items, renderedItemId]
+  );
+
+  const displayItem = selectedItem ?? renderedItem;
+  const hasSelection = Boolean(selectedItem);
+  const isClosing = Boolean(!hasSelection && displayItem);
+
+  useEffect(() => {
+    if (!hasSelection || isAddDialogOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector('[data-testid="profile-menu-popover"]')) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "details.hoot-row-menu[open], details.hoot-inspector-menu[open]"
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setSelectedItemId(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [hasSelection, isAddDialogOpen, setSelectedItemId]);
+
   return (
     <section
-      className={`hoot-split-layout${hasSelection ? " has-selection" : ""}`}
+      className={`hoot-split-layout${hasSelection ? " has-selection" : ""}${
+        isClosing ? " is-closing" : ""
+      }`}
       aria-labelledby="view-heading"
     >
       <div className="hoot-split-main">
@@ -515,8 +592,20 @@ export function TodayView() {
         </div>
       </div>
 
-      <aside className="hoot-split-inspector" aria-label="Item inspector">
-        <ItemInspector />
+      <aside
+        className={`hoot-split-inspector${isClosing ? " is-closing" : ""}`}
+        aria-label="Item inspector"
+        aria-hidden={!hasSelection || undefined}
+        inert={!hasSelection || isClosing ? true : undefined}
+      >
+        {displayItem && (
+          <div className="hoot-split-inspector-inner">
+            <ItemInspector
+              item={displayItem}
+              onClose={() => setSelectedItemId(null)}
+            />
+          </div>
+        )}
       </aside>
     </section>
   );
