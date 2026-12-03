@@ -130,7 +130,6 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
         ".hoot-rail",
         ".hoot-stream-row",
         ".hoot-empty-strip",
-        ".hoot-inspector-empty",
       ];
       const violations: Array<{ selector: string; boxShadow: string }> = [];
       for (const selector of selectors) {
@@ -175,6 +174,13 @@ test.describe("App layout, typography, flat surfaces, and accessibility", () => 
         .locator(".hoot-stream-select")
         .click();
       await expect(page.getByTestId("item-inspector")).toBeVisible();
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .map((anim) => anim.finished.catch(() => undefined))
+        )
+      );
       await assertCleanLayoutAndA11y(
         page,
         `${viewport.name} -> today-with-inspector`

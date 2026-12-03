@@ -342,7 +342,7 @@ describe("CatalogView & TodayView Split Inspector", () => {
     expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
   });
 
-  it("integrates Split ItemInspector inside TodayView when an item row is selected", () => {
+  it("hides empty inspector placeholder by default and opens/closes Split ItemInspector on TodayView", () => {
     const initial = createInitialState(REF_DATE);
 
     render(
@@ -355,9 +355,11 @@ describe("CatalogView & TodayView Split Inspector", () => {
       </HootProvider>
     );
 
-    // Initially quiet empty inspector state (no auto-selection so phone list comes first)
+    // No empty "No item selected" placeholder is rendered by default on Today
     expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
-    expect(screen.getByTestId("inspector-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("inspector-empty")).toBeNull();
+    expect(screen.queryByText("No item selected")).toBeNull();
+    expect(screen.queryByTestId("item-inspector")).toBeNull();
 
     const milkRow = screen.getByTestId("today-row-item-whole-milk");
     fireEvent.click(within(milkRow).getByText("Whole Milk"));
@@ -375,5 +377,20 @@ describe("CatalogView & TodayView Split Inspector", () => {
     );
     expect(within(inspector).getByTestId("horizon-lane")).toBeInTheDocument();
     expect(within(inspector).getByTestId("rhythm-track")).toBeInTheDocument();
+
+    // Closing via the desktop Close inspector button clears selection without flashing "No item selected"
+    fireEvent.click(
+      within(inspector).getByRole("button", { name: /close inspector/i })
+    );
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
+    expect(screen.queryByTestId("item-inspector")).toBeNull();
+    expect(screen.queryByText("No item selected")).toBeNull();
+
+    // Re-opening and clicking the same row toggles it closed cleanly
+    fireEvent.click(within(milkRow).getByText("Whole Milk"));
+    expect(screen.getByTestId("item-inspector")).toBeInTheDocument();
+    fireEvent.click(within(milkRow).getByText("Whole Milk"));
+    expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
+    expect(screen.queryByTestId("item-inspector")).toBeNull();
   });
 });

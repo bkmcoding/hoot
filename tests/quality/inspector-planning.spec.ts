@@ -7,6 +7,9 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
 
+    await expect(page.getByText("No item selected")).toHaveCount(0);
+    await expect(page.getByTestId("item-inspector")).toHaveCount(0);
+
     const milkRow = page.getByTestId("today-row-item-whole-milk");
     await expect(milkRow.getByRole("meter")).toBeVisible();
     await milkRow.locator(".hoot-stream-select").click();
@@ -16,6 +19,19 @@ test.describe("Inspector, responsive push-detail, and Planning batching", () => 
     await expect(milkRow).toBeVisible();
     await expect(inspector.getByRole("meter")).toBeVisible();
     await expect(inspector.getByTestId("horizon-lane")).toBeVisible();
+
+    // Close button slides subsection back closed cleanly without showing "No item selected"
+    await inspector.getByRole("button", { name: "Close inspector" }).click();
+    await expect(inspector).toHaveCount(0);
+    await expect(page.getByText("No item selected")).toHaveCount(0);
+
+    // Re-opening and clicking the selected row again toggles the subsection closed, then re-open for tab/outlier checks
+    await milkRow.locator(".hoot-stream-select").click();
+    await expect(inspector).toBeVisible();
+    await milkRow.locator(".hoot-stream-select").click();
+    await expect(inspector).toHaveCount(0);
+    await milkRow.locator(".hoot-stream-select").click();
+    await expect(inspector).toBeVisible();
 
     const rhythmTab = inspector.getByRole("tab", {
       name: "Rhythm & Prediction",
