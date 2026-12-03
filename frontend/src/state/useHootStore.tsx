@@ -646,11 +646,9 @@ export function HootProvider({
           ...member,
           name: nextName,
           role: nextRole,
-          ...(nextAvatarUrl ? { avatarUrl: nextAvatarUrl } : { avatarUrl: undefined }),
-          ...(nextAvatarPreset ? { avatarPreset: nextAvatarPreset } : {}),
-          ...(nextDietaryNote
-            ? { dietaryNote: nextDietaryNote }
-            : { dietaryNote: undefined }),
+          avatarUrl: nextAvatarUrl,
+          avatarPreset: nextAvatarPreset,
+          dietaryNote: nextDietaryNote,
         };
       });
       commitState(buildMemberUpdatedState(current, nextMembers));

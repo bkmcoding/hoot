@@ -2582,7 +2582,7 @@
 
 .hoot-member-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 94px auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
 }
@@ -2591,6 +2591,11 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.hoot-member-role-select {
+  width: 92px;
+  flex: 0 0 92px;
 }
 
 .hoot-member-row-actions .hoot-btn-ghost {
@@ -2628,6 +2633,7 @@
 }
 
 .hoot-avatar-upload-btn {
+  position: relative;
   cursor: pointer;
 }
 
@@ -2869,6 +2875,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-5);
     align-items: start;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1259px) {
+  .hoot-member-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .hoot-member-row-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
   }
 }
 

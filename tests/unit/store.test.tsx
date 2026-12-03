@@ -390,6 +390,7 @@ describe("useHootStore & HootProvider", () => {
             onClick={() =>
               store.updateMember("member-alex", {
                 avatarUrl: undefined,
+                avatarPreset: undefined,
                 dietaryNote: "   ",
               })
             }
@@ -417,7 +418,7 @@ describe("useHootStore & HootProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "clear-profile" }));
     expect(screen.getByTestId("alex-avatar").textContent).toBe("");
     expect(screen.getByTestId("alex-note").textContent).toBe("");
-    expect(screen.getByTestId("alex-preset").textContent).toBe("amber");
+    expect(screen.getByTestId("alex-preset").textContent).toBe("");
   });
 });
 

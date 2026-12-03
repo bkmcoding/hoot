@@ -10,7 +10,11 @@ export interface MemberAvatarProps {
   size?: "xs" | "sm" | "md" | "lg";
 }
 
-function resolveFallbackPreset(name: string): MemberAvatarPreset {
+export function resolveMemberAvatarPreset(
+  name: string,
+  preset?: MemberAvatarPreset
+): MemberAvatarPreset {
+  if (preset) return preset;
   let hash = 0;
   for (let i = 0; i < name.length; i += 1) {
     hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
@@ -34,7 +38,7 @@ export function MemberAvatar({
   preset,
   size = "md",
 }: MemberAvatarProps) {
-  const effectivePreset = preset ?? resolveFallbackPreset(name);
+  const effectivePreset = resolveMemberAvatarPreset(name, preset);
 
   return (
     <span

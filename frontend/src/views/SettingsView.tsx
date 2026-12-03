@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { MemberAvatar } from "../components/MemberAvatar";
+import {
+  MemberAvatar,
+  resolveMemberAvatarPreset,
+} from "../components/MemberAvatar";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
 import {
@@ -578,20 +581,20 @@ export function SettingsView() {
                         }
                       }}
                     />
-                    <select
-                      aria-label={`Role for ${member.name}`}
-                      className="hoot-select"
-                      value={member.role}
-                      onChange={(event) =>
-                        updateMember(member.id, {
-                          role: event.target.value as MemberRole,
-                        })
-                      }
-                    >
-                      <option value="adult">Adult</option>
-                      <option value="child">Child</option>
-                    </select>
                     <div className="hoot-member-row-actions">
+                      <select
+                        aria-label={`Role for ${member.name}`}
+                        className="hoot-select hoot-member-role-select"
+                        value={member.role}
+                        onChange={(event) =>
+                          updateMember(member.id, {
+                            role: event.target.value as MemberRole,
+                          })
+                        }
+                      >
+                        <option value="adult">Adult</option>
+                        <option value="child">Child</option>
+                      </select>
                       <button
                         type="button"
                         className={`hoot-btn-ghost${isExpanded ? " is-active" : ""}`}
@@ -636,7 +639,11 @@ export function SettingsView() {
                               type="file"
                               accept="image/*"
                               className="sr-only"
-                              aria-label={`Upload profile photo for ${member.name}`}
+                              aria-label={
+                                member.avatarUrl
+                                  ? `Change photo for ${member.name}`
+                                  : `Upload photo for ${member.name}`
+                              }
                               onChange={(event) => {
                                 void handleAvatarUpload(member.id, event);
                               }}
@@ -671,7 +678,11 @@ export function SettingsView() {
                           aria-label={`Badge color for ${member.name}`}
                         >
                           {MEMBER_AVATAR_PRESETS.map((preset) => {
-                            const selected = member.avatarPreset === preset;
+                            const activePreset = resolveMemberAvatarPreset(
+                              member.name,
+                              member.avatarPreset
+                            );
+                            const selected = activePreset === preset;
                             return (
                               <button
                                 key={preset}

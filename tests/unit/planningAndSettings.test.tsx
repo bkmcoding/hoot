@@ -278,7 +278,7 @@ describe("PlanningView & SettingsView", () => {
     expect(noteInput.value).toBe("Prefers oat milk");
 
     const fileInput = within(panel).getByLabelText(
-      /upload profile photo for alex/i
+      /upload photo for alex/i
     ) as HTMLInputElement;
     const png = new File([new Uint8Array([137, 80, 78, 71])], "alex.png", {
       type: "image/png",

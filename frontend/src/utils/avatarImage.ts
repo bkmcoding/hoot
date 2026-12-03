@@ -1,6 +1,7 @@
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_DATA_URL_LENGTH = 200_000;
 const AVATAR_SIZE = 160;
+const AVATAR_PAPER_BG = "#fffaf1";
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -18,7 +19,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 function downscaleSquareDataUrl(rawUrl: string): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (
       typeof Image === "undefined" ||
       typeof document === "undefined" ||
@@ -39,9 +40,14 @@ function downscaleSquareDataUrl(rawUrl: string): Promise<string> {
           resolve(rawUrl);
           return;
         }
-        const side = Math.min(img.naturalWidth || AVATAR_SIZE, img.naturalHeight || AVATAR_SIZE);
+        const side = Math.min(
+          img.naturalWidth || AVATAR_SIZE,
+          img.naturalHeight || AVATAR_SIZE
+        );
         const sx = Math.max(0, ((img.naturalWidth || side) - side) / 2);
         const sy = Math.max(0, ((img.naturalHeight || side) - side) / 2);
+        ctx.fillStyle = AVATAR_PAPER_BG;
+        ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
         ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
         const compressed = canvas.toDataURL("image/jpeg", 0.82);
         resolve(compressed.startsWith("data:image/") ? compressed : rawUrl);
@@ -49,7 +55,12 @@ function downscaleSquareDataUrl(rawUrl: string): Promise<string> {
         resolve(rawUrl);
       }
     };
-    img.onerror = () => resolve(rawUrl);
+    img.onerror = () =>
+      reject(
+        new Error(
+          "Could not decode image file. Please try another PNG, JPG, or WebP."
+        )
+      );
     img.src = rawUrl;
   });
 }

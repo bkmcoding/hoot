@@ -173,7 +173,7 @@ test.describe("Barcode lookup and Settings rules", () => {
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       "base64"
     );
-    await alexPanel.getByLabel("Upload profile photo for Alex").setInputFiles({
+    await alexPanel.getByLabel("Upload photo for Alex").setInputFiles({
       name: "avatar.png",
       mimeType: "image/png",
       buffer: tinyPng,
