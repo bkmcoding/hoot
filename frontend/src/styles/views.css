@@ -1373,23 +1373,35 @@
 }
 
 /* Item Inspector & RhythmTrack */
-.hoot-inspector-empty {
+.hoot-inspector-header-top {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-3) 0;
 }
 
-.hoot-inspector-empty-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
+.hoot-inspector-close {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-paper);
+  color: var(--ink-soft);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.hoot-inspector-close:hover {
+  background-color: var(--bg-quiet);
+  border-color: var(--border-strong);
   color: var(--ink-primary);
 }
 
-.hoot-inspector-empty-copy {
-  font-size: 0.875rem;
-  color: var(--ink-soft);
-  text-wrap: pretty;
+.hoot-catalog-drawer .hoot-inspector-close {
+  display: none;
 }
 
 .hoot-inspector {
@@ -2251,6 +2263,10 @@
 
   .hoot-inspector-topbar {
     display: none;
+  }
+
+  .hoot-split-inspector .hoot-inspector-close {
+    display: inline-flex;
   }
 }
 

@@ -255,7 +255,15 @@ function PurchaseRowEditor({
   );
 }
 
-export function ItemInspector() {
+export interface ItemInspectorProps {
+  item?: Item | null;
+  onClose?: () => void;
+}
+
+export function ItemInspector({
+  item: itemOverride,
+  onClose,
+}: ItemInspectorProps = {}) {
   const {
     items,
     household,
@@ -279,28 +287,30 @@ export function ItemInspector() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const selectedItem = useMemo(
-    () => items.find((item) => item.id === selectedItemId) ?? null,
-    [items, selectedItemId]
+    () =>
+      itemOverride !== undefined
+        ? itemOverride
+        : items.find((item) => item.id === selectedItemId) ?? null,
+    [itemOverride, items, selectedItemId]
   );
+
+  const resolvedItemId = selectedItem?.id ?? null;
 
   useEffect(() => {
     setEditingPurchaseId(null);
     setConfirmingDelete(false);
-  }, [selectedItemId]);
+  }, [resolvedItemId]);
 
   if (!selectedItem) {
-    return (
-      <div className="hoot-inspector-empty" data-testid="inspector-empty">
-        <p className="hoot-inspector-empty-title">No item selected</p>
-        <p className="hoot-inspector-empty-copy">
-          Select an item from the list to inspect its restock rhythm, purchase
-          history, and product nutrition details.
-        </p>
-      </div>
-    );
+    return null;
   }
 
   const prediction = predictionsById[selectedItem.id];
+  if (!prediction) {
+    return null;
+  }
+
+  const handleClose = onClose ?? (() => setSelectedItemId(null));
   const refYear = referenceDate.getFullYear();
   const conflicts = getAllergenConflicts(
     selectedItem,
@@ -327,23 +337,40 @@ export function ItemInspector() {
         <button
           type="button"
           className="hoot-btn-ghost hoot-inspector-back"
-          onClick={() => setSelectedItemId(null)}
+          onClick={handleClose}
         >
           ← Back
         </button>
       </div>
 
       <header className="hoot-inspector-header">
-        <div className="hoot-stream-title-line">
-          <span className={getUrgencyTagClass(prediction.zone)}>
-            {getUrgencyLabel(prediction.zone)}
-          </span>
-          {prediction.isDeferred && (
-            <span className="hoot-tag hoot-tag--neutral">Snoozed</span>
-          )}
-          {selectedItem.isOneTime && (
-            <span className="hoot-tag hoot-tag--neutral">One-time</span>
-          )}
+        <div className="hoot-inspector-header-top">
+          <div className="hoot-stream-title-line">
+            <span className={getUrgencyTagClass(prediction.zone)}>
+              {getUrgencyLabel(prediction.zone)}
+            </span>
+            {prediction.isDeferred && (
+              <span className="hoot-tag hoot-tag--neutral">Snoozed</span>
+            )}
+            {selectedItem.isOneTime && (
+              <span className="hoot-tag hoot-tag--neutral">One-time</span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="hoot-inspector-close"
+            aria-label="Close inspector"
+            onClick={handleClose}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M4 4L12 12M12 4L4 12"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
         <h2 className="hoot-inspector-title">{selectedItem.name}</h2>
         {(() => {
