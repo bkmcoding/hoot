@@ -17,9 +17,9 @@ export const DEFAULT_AISLE_ORDER: readonly string[] = [
 export function createDefaultHousehold(): HouseholdConfig {
   return {
     members: [
-      { id: "member-alex", name: "Alex", role: "adult" },
-      { id: "member-sam", name: "Sam", role: "adult" },
-      { id: "member-maya", name: "Maya", role: "child" },
+      { id: "member-alex", name: "Alex", role: "adult", avatarPreset: "sage" },
+      { id: "member-sam", name: "Sam", role: "adult", avatarPreset: "slate" },
+      { id: "member-maya", name: "Maya", role: "child", avatarPreset: "amber" },
     ],
     adults: 2,
     children: 1,

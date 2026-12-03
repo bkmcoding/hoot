@@ -25,16 +25,17 @@ import {
   updateStagedEntry,
   type CommitShopRunResult,
 } from "../domain/shoppingRun";
-import type {
-  HootState,
-  HouseholdConfig,
-  HouseholdMember,
-  InCartSession,
-  Item,
-  MemberRole,
-  PredictionResult,
-  Purchase,
-  TripBatch,
+import {
+  MEMBER_AVATAR_PRESETS,
+  type HootState,
+  type HouseholdConfig,
+  type HouseholdMember,
+  type InCartSession,
+  type Item,
+  type MemberRole,
+  type PredictionResult,
+  type Purchase,
+  type TripBatch,
 } from "../domain/types";
 import {
   countMemberRoles,
@@ -119,7 +120,12 @@ export interface HootStoreValue {
   addMember: (name: string, role: MemberRole) => HouseholdMember | null;
   updateMember: (
     memberId: string,
-    patch: Partial<Pick<HouseholdMember, "name" | "role">>
+    patch: Partial<
+      Pick<
+        HouseholdMember,
+        "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+      >
+    >
   ) => void;
   removeMember: (memberId: string) => void;
   upsertItem: (input: UpsertItemInput) => Item;
@@ -594,10 +600,15 @@ export function HootProvider({
       const trimmed = name.trim();
       if (!trimmed) return null;
       const current = stateRef.current;
+      const defaultPreset =
+        MEMBER_AVATAR_PRESETS[
+          current.household.members.length % MEMBER_AVATAR_PRESETS.length
+        ];
       const created: HouseholdMember = {
         id: makeId("member"),
         name: trimmed,
         role: role === "child" ? "child" : "adult",
+        avatarPreset: defaultPreset,
       };
       commitState(
         buildMemberUpdatedState(current, [...current.household.members, created])
@@ -610,7 +621,12 @@ export function HootProvider({
   const updateMember = useCallback(
     (
       memberId: string,
-      patch: Partial<Pick<HouseholdMember, "name" | "role">>
+      patch: Partial<
+        Pick<
+          HouseholdMember,
+          "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+        >
+      >
     ) => {
       const current = stateRef.current;
       const nextMembers = current.household.members.map((member) => {
@@ -618,7 +634,24 @@ export function HootProvider({
         const nextName =
           patch.name !== undefined ? patch.name.trim() || member.name : member.name;
         const nextRole = patch.role ?? member.role;
-        return { ...member, name: nextName, role: nextRole };
+        const nextAvatarUrl =
+          "avatarUrl" in patch ? patch.avatarUrl || undefined : member.avatarUrl;
+        const nextAvatarPreset =
+          "avatarPreset" in patch ? patch.avatarPreset : member.avatarPreset;
+        const nextDietaryNote =
+          "dietaryNote" in patch
+            ? patch.dietaryNote?.trim() || undefined
+            : member.dietaryNote;
+        return {
+          ...member,
+          name: nextName,
+          role: nextRole,
+          ...(nextAvatarUrl ? { avatarUrl: nextAvatarUrl } : { avatarUrl: undefined }),
+          ...(nextAvatarPreset ? { avatarPreset: nextAvatarPreset } : {}),
+          ...(nextDietaryNote
+            ? { dietaryNote: nextDietaryNote }
+            : { dietaryNote: undefined }),
+        };
       });
       commitState(buildMemberUpdatedState(current, nextMembers));
     },

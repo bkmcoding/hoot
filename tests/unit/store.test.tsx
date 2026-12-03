@@ -363,6 +363,62 @@ describe("useHootStore & HootProvider", () => {
       6.25
     );
   });
+
+  it("updates and clears member avatarUrl, avatarPreset, and dietaryNote via updateMember", () => {
+    function ProfilePatchHarness() {
+      const store = useHootStore();
+      const alex = store.household.members.find((m) => m.id === "member-alex");
+      return (
+        <div>
+          <span data-testid="alex-preset">{alex?.avatarPreset ?? ""}</span>
+          <span data-testid="alex-avatar">{alex?.avatarUrl ?? ""}</span>
+          <span data-testid="alex-note">{alex?.dietaryNote ?? ""}</span>
+          <button
+            type="button"
+            onClick={() =>
+              store.updateMember("member-alex", {
+                avatarPreset: "amber",
+                avatarUrl: "data:image/jpeg;base64,/9j/4AAQ=",
+                dietaryNote: "Oat milk only",
+              })
+            }
+          >
+            set-profile
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              store.updateMember("member-alex", {
+                avatarUrl: undefined,
+                dietaryNote: "   ",
+              })
+            }
+          >
+            clear-profile
+          </button>
+        </div>
+      );
+    }
+
+    const initial = createInitialState(REF_DATE);
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial}>
+        <ProfilePatchHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "set-profile" }));
+    expect(screen.getByTestId("alex-preset").textContent).toBe("amber");
+    expect(screen.getByTestId("alex-avatar").textContent).toBe(
+      "data:image/jpeg;base64,/9j/4AAQ="
+    );
+    expect(screen.getByTestId("alex-note").textContent).toBe("Oat milk only");
+
+    fireEvent.click(screen.getByRole("button", { name: "clear-profile" }));
+    expect(screen.getByTestId("alex-avatar").textContent).toBe("");
+    expect(screen.getByTestId("alex-note").textContent).toBe("");
+    expect(screen.getByTestId("alex-preset").textContent).toBe("amber");
+  });
 });
 
 describe("BrandMark & AppShell", () => {

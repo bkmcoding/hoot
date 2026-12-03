@@ -3,17 +3,19 @@ import {
   createInitialState,
   HOOT_STATE_VERSION,
 } from "../domain/seedData";
-import type {
-  ConfidenceStrictness,
-  HootState,
-  HouseholdConfig,
-  HouseholdMember,
-  InCartEntry,
-  InCartSession,
-  Item,
-  MemberRole,
-  Purchase,
-  TripBatch,
+import {
+  MEMBER_AVATAR_PRESETS,
+  type ConfidenceStrictness,
+  type HootState,
+  type HouseholdConfig,
+  type HouseholdMember,
+  type InCartEntry,
+  type InCartSession,
+  type Item,
+  type MemberAvatarPreset,
+  type MemberRole,
+  type Purchase,
+  type TripBatch,
 } from "../domain/types";
 
 export const HOOT_STORAGE_KEY = "hoot.state.v1";
@@ -106,6 +108,15 @@ function buildLegacyMembers(adults: number, children: number): HouseholdMember[]
   return result;
 }
 
+const MAX_AVATAR_URL_LENGTH = 200_000;
+
+function isValidAvatarPreset(value: unknown): value is MemberAvatarPreset {
+  return (
+    typeof value === "string" &&
+    (MEMBER_AVATAR_PRESETS as readonly string[]).includes(value)
+  );
+}
+
 export function sanitizeMembers(rawMembers: unknown): HouseholdMember[] | null {
   if (!Array.isArray(rawMembers)) return null;
   const seenIds = new Set<string>();
@@ -118,7 +129,21 @@ export function sanitizeMembers(rawMembers: unknown): HouseholdMember[] | null {
       continue;
     }
     seenIds.add(id);
-    clean.push({ id, name, role: entry.role });
+    const member: HouseholdMember = { id, name, role: entry.role };
+    if (isValidAvatarPreset(entry.avatarPreset)) {
+      member.avatarPreset = entry.avatarPreset;
+    }
+    if (
+      typeof entry.avatarUrl === "string" &&
+      entry.avatarUrl.startsWith("data:image/") &&
+      entry.avatarUrl.length <= MAX_AVATAR_URL_LENGTH
+    ) {
+      member.avatarUrl = entry.avatarUrl;
+    }
+    if (typeof entry.dietaryNote === "string" && entry.dietaryNote.trim()) {
+      member.dietaryNote = entry.dietaryNote.trim();
+    }
+    clean.push(member);
   }
   return clean;
 }

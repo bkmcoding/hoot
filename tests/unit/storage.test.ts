@@ -215,4 +215,58 @@ describe("storage", () => {
     window.localStorage.setItem(HOOT_STORAGE_KEY, JSON.stringify(orphan));
     expect(loadState(ref).items[0].assignedToMemberId).toBeNull();
   });
+
+  it("sanitizes member avatarPreset, avatarUrl bounds, and dietaryNote cleanly", () => {
+    const ref = parseDate("2026-11-26");
+    const baseline = createInitialState(ref);
+    const smallDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const oversizedUrl = `data:image/png;base64,${"A".repeat(205_000)}`;
+
+    const withProfiles = {
+      ...baseline,
+      household: {
+        ...baseline.household,
+        members: [
+          {
+            id: "m1",
+            name: "Alex",
+            role: "adult" as const,
+            avatarPreset: "clay" as const,
+            avatarUrl: smallDataUrl,
+            dietaryNote: "  Dairy-free  ",
+          },
+          {
+            id: "m2",
+            name: "Sam",
+            role: "adult" as const,
+            avatarPreset: "neon-invalid",
+            avatarUrl: "https://evil.example/a.png",
+            dietaryNote: "   ",
+          },
+          {
+            id: "m3",
+            name: "Maya",
+            role: "child" as const,
+            avatarUrl: oversizedUrl,
+          },
+        ],
+      },
+    };
+
+    window.localStorage.setItem(HOOT_STORAGE_KEY, JSON.stringify(withProfiles));
+    const loaded = loadState(ref);
+
+    expect(loaded.household.members).toEqual([
+      {
+        id: "m1",
+        name: "Alex",
+        role: "adult",
+        avatarPreset: "clay",
+        avatarUrl: smallDataUrl,
+        dietaryNote: "Dairy-free",
+      },
+      { id: "m2", name: "Sam", role: "adult" },
+      { id: "m3", name: "Maya", role: "child" },
+    ]);
+  });
 });

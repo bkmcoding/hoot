@@ -73,10 +73,23 @@ export interface Item {
 
 export type MemberRole = "adult" | "child";
 
+export const MEMBER_AVATAR_PRESETS = [
+  "sage",
+  "amber",
+  "slate",
+  "clay",
+  "ledger",
+] as const;
+
+export type MemberAvatarPreset = (typeof MEMBER_AVATAR_PRESETS)[number];
+
 export interface HouseholdMember {
   id: string;
   name: string;
   role: MemberRole;
+  avatarUrl?: string;
+  avatarPreset?: MemberAvatarPreset;
+  dietaryNote?: string;
 }
 
 export interface HouseholdConfig {
