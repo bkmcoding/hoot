@@ -14,14 +14,40 @@ public class HootDbContext : DbContext
     {
     }
 
+    public DbSet<Household> Households => Set<Household>();
+    public DbSet<HouseholdMember> HouseholdMembers => Set<HouseholdMember>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<TripPlan> Plans => Set<TripPlan>();
     public DbSet<HouseholdPreference> Preferences => Set<HouseholdPreference>();
+    public DbSet<ProductCatalogEntry> Products => Set<ProductCatalogEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Household>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.ConfidenceStrictness).HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<HouseholdMember>(entity =>
+        {
+            entity.HasKey(e => new { e.HouseholdId, e.Id });
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Role).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.AvatarPreset).HasMaxLength(20);
+            entity.Property(e => e.DietaryNote).HasMaxLength(200);
+
+            entity.HasOne(e => e.Household)
+                  .WithMany(h => h.Members)
+                  .HasForeignKey(e => e.HouseholdId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasQueryFilter(e => !e.IsDeleted);
+        });
 
         modelBuilder.Entity<Item>(entity =>
         {
@@ -29,6 +55,8 @@ public class HootDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
             entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
             entity.Property(e => e.Unit).HasMaxLength(50);
+            entity.Property(e => e.StandardPackUnits).HasPrecision(10, 2);
+            entity.Property(e => e.LastPrice).HasPrecision(10, 2);
             entity.HasIndex(e => new { e.HouseholdId, e.Name });
 
             // Global Query Filter: Exclude soft-deleted items across all queries

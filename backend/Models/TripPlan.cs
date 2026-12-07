@@ -7,6 +7,8 @@ public class TripPlan
 {
     public string Id { get; set; } = string.Empty;
     public Guid HouseholdId { get; set; }
+    public string Name { get; set; } = "Planned trip";
+    public string? Store { get; set; }
     public DateOnly TargetDate { get; set; }
     public List<string> SelectedItemIds { get; set; } = new();
     public bool Completed { get; set; } = false;
