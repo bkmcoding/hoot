@@ -96,5 +96,19 @@ public class HootDbContext : DbContext
             entity.Property(e => e.Density).HasMaxLength(20);
             entity.Property(e => e.DashboardView).HasMaxLength(20);
         });
+
+        // Barcode catalog: shared rows use HouseholdId == Guid.Empty; private rows belong to one household.
+        modelBuilder.Entity<ProductCatalogEntry>(entity =>
+        {
+            entity.HasKey(e => new { e.HouseholdId, e.Barcode });
+            entity.Property(e => e.Barcode).HasMaxLength(32);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(160);
+            entity.Property(e => e.Brand).HasMaxLength(120);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(60);
+            entity.Property(e => e.Source).IsRequired().HasMaxLength(24);
+            entity.Property(e => e.ProfileJson).IsRequired();
+            entity.Property(e => e.SuggestionJson).IsRequired();
+            entity.HasIndex(e => e.Name);
+        });
     }
 }
