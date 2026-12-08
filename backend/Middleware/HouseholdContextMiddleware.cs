@@ -27,9 +27,10 @@ public class HouseholdContextMiddleware
 
         var path = context.Request.Path.Value ?? string.Empty;
 
-        // Exempt system and documentation routes
+        // Exempt system, documentation, and top-level household directory/creation routes
         if (path.StartsWith("/api/health", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase))
+            path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(path.TrimEnd('/'), "/api/households", StringComparison.OrdinalIgnoreCase))
         {
             await _next(context);
             return;
