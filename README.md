@@ -40,6 +40,7 @@ The dashboard density control is independent of the sample. **Spacious** is the 
 ```bash
 npm install
 npm test                 # design tokens, sample invariants, prediction harness, and browser checks
+npm run test:api         # sync test against a live API (set HOOT_API_TEST_URL)
 npm run audit:lighthouse  # generate a local Lighthouse report in .quality/
 ```
 

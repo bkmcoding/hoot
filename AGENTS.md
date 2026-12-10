@@ -26,6 +26,7 @@ Read these three files before making changes:
 - `npm run build` — build production bundle into `frontend/dist/`.
 - `npm run lint:design` — verify Warm Ledger token discipline and CSS rules.
 - `npm test` — full verification gate (design token lint, unit tests, production build, and Playwright accessibility/overflow/flow suite).
+- `npm run test:api` — client sync test against a live API. Set `HOOT_API_TEST_URL` and point the API at a test database.
 
 ## Architecture Boundaries
 
