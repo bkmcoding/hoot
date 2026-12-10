@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { depletionFor, parseDate } from "../domain/prediction";
+import { parseDate } from "../domain/prediction";
 import { resolveTypicalPrice } from "../domain/pricing";
-import { getAllergenConflicts } from "../domain/productLookup";
+import {
+  fetchCatalogProduct,
+  getAllergenConflicts,
+  saveCatalogProduct,
+} from "../domain/productLookup";
 import type {
   Item,
   PredictionResult,
+  ProductProfile,
   Purchase,
   UrgencyZone,
 } from "../domain/types";
+import { getActiveHouseholdId, getApiBaseUrl } from "../state/syncClient";
 import { useHootStore } from "../state/useHootStore";
-import { DueBar } from "./DueBar";
 import { HorizonLane } from "./HorizonLane";
 import { ItemMetaBadges } from "./ItemMetaBadges";
 import { RhythmTrack } from "./RhythmTrack";
@@ -255,6 +260,327 @@ function PurchaseRowEditor({
   );
 }
 
+const NUTRI_SCORES = ["A", "B", "C", "D", "E"] as const;
+const NOVA_GROUPS = ["1", "2", "3", "4"] as const;
+
+interface ProductProfileEditorProps {
+  name: string;
+  profile: ProductProfile;
+  isSaving: boolean;
+  onSave: (name: string, profile: ProductProfile) => void;
+  onCancel: () => void;
+}
+
+/** Edits the stored catalog row for this item's barcode. */
+function ProductProfileEditor({
+  name,
+  profile,
+  isSaving,
+  onSave,
+  onCancel,
+}: ProductProfileEditorProps) {
+  const nutrition = profile.nutrition;
+  const [nameDraft, setNameDraft] = useState(name);
+  const [brandDraft, setBrandDraft] = useState(profile.brand ?? "");
+  const [packAmount, setPackAmount] = useState(
+    profile.packSize ? String(profile.packSize.amount) : ""
+  );
+  const [packUnit, setPackUnit] = useState(profile.packSize?.unit ?? "");
+  const [servings, setServings] = useState(
+    profile.packSize?.servings !== undefined ? String(profile.packSize.servings) : ""
+  );
+  const [nutriScore, setNutriScore] = useState(nutrition?.nutriScore ?? "");
+  const [nova, setNova] = useState(
+    nutrition?.novaGroup !== undefined ? String(nutrition.novaGroup) : ""
+  );
+  const numberText = (value: number | undefined) =>
+    value !== undefined ? String(value) : "";
+  const [calories, setCalories] = useState(numberText(nutrition?.caloriesPerServing));
+  const [protein, setProtein] = useState(numberText(nutrition?.proteinG));
+  const [sugar, setSugar] = useState(numberText(nutrition?.sugarG));
+  const [fiber, setFiber] = useState(numberText(nutrition?.fiberG));
+  const [sodium, setSodium] = useState(numberText(nutrition?.sodiumMg));
+  const [allergens, setAllergens] = useState(
+    nutrition?.allergens && nutrition.allergens.length > 0
+      ? nutrition.allergens.join(", ")
+      : ""
+  );
+  const [ingredients, setIngredients] = useState(nutrition?.ingredientsSummary ?? "");
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmedName = nameDraft.trim();
+    if (!trimmedName) return;
+
+    const num = (raw: string): number | undefined => {
+      const parsed = Number(raw);
+      return raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 0
+        ? parsed
+        : undefined;
+    };
+
+    const amount = num(packAmount);
+    const novaText = nova as (typeof NOVA_GROUPS)[number];
+
+    onSave(trimmedName, {
+      barcode: profile.barcode,
+      brand: brandDraft.trim() || undefined,
+      packSize:
+        amount !== undefined
+          ? {
+              amount,
+              unit: packUnit.trim() || "unit",
+              servings: num(servings),
+            }
+          : undefined,
+      nutrition: {
+        nutriScore: NUTRI_SCORES.includes(nutriScore as (typeof NUTRI_SCORES)[number])
+          ? (nutriScore as (typeof NUTRI_SCORES)[number])
+          : undefined,
+        novaGroup: NOVA_GROUPS.includes(novaText) ? (Number(novaText) as 1 | 2 | 3 | 4) : undefined,
+        allergens: allergens
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter(Boolean),
+        ingredientsSummary: ingredients.trim() || undefined,
+        caloriesPerServing: num(calories),
+        proteinG: num(protein),
+        sugarG: num(sugar),
+        fiberG: num(fiber),
+        sodiumMg: num(sodium),
+      },
+    });
+  };
+
+  return (
+    <form className="hoot-purchase-editor" onSubmit={handleSubmit}>
+      <div className="hoot-form-grid">
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-catalog-name">
+            Product name
+          </label>
+          <input
+            id="product-catalog-name"
+            className="hoot-input"
+            maxLength={160}
+            required
+            value={nameDraft}
+            onChange={(event) => setNameDraft(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-brand">
+            Brand
+          </label>
+          <input
+            id="product-brand"
+            className="hoot-input"
+            maxLength={120}
+            value={brandDraft}
+            onChange={(event) => setBrandDraft(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="hoot-purchase-editor-grid">
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-pack-amount">
+            Pack amount
+          </label>
+          <input
+            id="product-pack-amount"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={packAmount}
+            onChange={(event) => setPackAmount(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-pack-unit">
+            Pack unit
+          </label>
+          <input
+            id="product-pack-unit"
+            className="hoot-input"
+            value={packUnit}
+            onChange={(event) => setPackUnit(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-servings">
+            Servings
+          </label>
+          <input
+            id="product-servings"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="numeric"
+            className="hoot-input tabular-nums"
+            value={servings}
+            onChange={(event) => setServings(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-nutriscore">
+            Nutri-Score
+          </label>
+          <select
+            id="product-nutriscore"
+            className="hoot-select"
+            value={nutriScore}
+            onChange={(event) => setNutriScore(event.target.value)}
+          >
+            <option value="">—</option>
+            {NUTRI_SCORES.map((grade) => (
+              <option key={grade} value={grade}>
+                {grade}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-nova">
+            NOVA group
+          </label>
+          <select
+            id="product-nova"
+            className="hoot-select"
+            value={nova}
+            onChange={(event) => setNova(event.target.value)}
+          >
+            <option value="">—</option>
+            {NOVA_GROUPS.map((group) => (
+              <option key={group} value={group}>
+                {group}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="hoot-purchase-editor-grid">
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-calories">
+            Calories (kcal)
+          </label>
+          <input
+            id="product-calories"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={calories}
+            onChange={(event) => setCalories(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-protein">
+            Protein (g)
+          </label>
+          <input
+            id="product-protein"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={protein}
+            onChange={(event) => setProtein(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-sugar">
+            Sugar (g)
+          </label>
+          <input
+            id="product-sugar"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={sugar}
+            onChange={(event) => setSugar(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-fiber">
+            Fiber (g)
+          </label>
+          <input
+            id="product-fiber"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={fiber}
+            onChange={(event) => setFiber(event.target.value)}
+          />
+        </div>
+        <div className="hoot-field">
+          <label className="hoot-label" htmlFor="product-sodium">
+            Sodium (mg)
+          </label>
+          <input
+            id="product-sodium"
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            className="hoot-input tabular-nums"
+            value={sodium}
+            onChange={(event) => setSodium(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="hoot-field">
+        <label className="hoot-label" htmlFor="product-allergens">
+          Declared allergens (comma separated)
+        </label>
+        <input
+          id="product-allergens"
+          className="hoot-input"
+          value={allergens}
+          onChange={(event) => setAllergens(event.target.value)}
+        />
+      </div>
+
+      <div className="hoot-field">
+        <label className="hoot-label" htmlFor="product-ingredients">
+          Ingredients
+        </label>
+        <input
+          id="product-ingredients"
+          className="hoot-input"
+          value={ingredients}
+          onChange={(event) => setIngredients(event.target.value)}
+        />
+      </div>
+
+      <div className="hoot-purchase-editor-actions">
+        <button
+          type="button"
+          className="hoot-btn-ghost"
+          onClick={onCancel}
+          disabled={isSaving}
+        >
+          Cancel
+        </button>
+        <button type="submit" className="hoot-btn-outline" disabled={isSaving}>
+          {isSaving ? "Saving…" : "Save product"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export interface ItemInspectorProps {
   item?: Item | null;
   onClose?: () => void;
@@ -276,6 +602,7 @@ export function ItemInspector({
     snoozeItem,
     toggleCart,
     upsertItem,
+    refreshProductProfile,
     deleteItem,
     toggleOutlierPurchase,
     updatePurchase,
@@ -285,6 +612,13 @@ export function ItemInspector({
   const [activeTab, setActiveTab] = useState<InspectorTab>("rhythm");
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [productDraft, setProductDraft] = useState<{
+    name: string;
+    profile: ProductProfile;
+  } | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productError, setProductError] = useState<string | null>(null);
+  const [productSaved, setProductSaved] = useState(false);
 
   const selectedItem = useMemo(
     () =>
@@ -299,6 +633,9 @@ export function ItemInspector({
   useEffect(() => {
     setEditingPurchaseId(null);
     setConfirmingDelete(false);
+    setProductDraft(null);
+    setProductError(null);
+    setProductSaved(false);
   }, [resolvedItemId]);
 
   if (!selectedItem) {
@@ -318,6 +655,51 @@ export function ItemInspector({
   );
   const inCart = Boolean(inCartSession.entries[selectedItem.id]?.checked);
   const typicalPrice = resolveTypicalPrice(selectedItem);
+
+  const startProductEdit = async () => {
+    const barcode = selectedItem.productProfile?.barcode;
+    if (!barcode) return;
+    setProductError(null);
+    setProductSaved(false);
+    const stored = await fetchCatalogProduct(getApiBaseUrl(), barcode, getActiveHouseholdId());
+    if (!stored) {
+      setProductError(
+        "Could not read this product from the catalog. Check that the API is running, then try again."
+      );
+      return;
+    }
+    setProductDraft(stored);
+  };
+
+  const handleSaveProduct = async (nextName: string, nextProfile: ProductProfile) => {
+    const barcode = nextProfile.barcode;
+    if (!barcode) {
+      setProductError("This item has no barcode, so there is no catalog row to save.");
+      return;
+    }
+    setSavingProduct(true);
+    setProductError(null);
+    const saved = await saveCatalogProduct(
+      getApiBaseUrl(),
+      barcode,
+      {
+        name: nextName,
+        profile: nextProfile,
+      },
+      getActiveHouseholdId()
+    );
+    setSavingProduct(false);
+    if (!saved) {
+      setProductError(
+        "Could not save the product. Check that the API is running, then try again."
+      );
+      return;
+    }
+    // The API already refreshed every item that copied this barcode; do the same here.
+    refreshProductProfile(barcode, nextProfile);
+    setProductDraft(null);
+    setProductSaved(true);
+  };
 
   const sortedPurchases = [...selectedItem.purchases].sort((a, b) =>
     b.date.localeCompare(a.date)
@@ -523,12 +905,6 @@ export function ItemInspector({
             )}
           </p>
 
-          <DueBar
-            depletion={depletionFor(selectedItem, prediction, referenceDate)}
-            compact={false}
-            showLabel
-          />
-
           <HorizonLane
             item={selectedItem}
             prediction={prediction}
@@ -575,17 +951,36 @@ export function ItemInspector({
                               : "—"}
                           </span>
                         </div>
-                        {(purchase.store || purchase.note || purchase.isOutlier) && (
-                          <div className="hoot-purchase-meta">
-                            {purchase.isOutlier && (
-                              <span className="hoot-tag hoot-tag--neutral">
-                                Outlier
-                              </span>
-                            )}
-                            {purchase.store && <span>{purchase.store}</span>}
-                            {purchase.note && <span>{purchase.note}</span>}
-                          </div>
-                        )}
+                        {(purchase.store ||
+                          purchase.note ||
+                          purchase.isOutlier ||
+                          purchase.loggedByMemberId) && (() => {
+                          const loggedBy = purchase.loggedByMemberId
+                            ? household.members.find(
+                                (m) => m.id === purchase.loggedByMemberId
+                              )
+                            : undefined;
+                          if (
+                            !purchase.store &&
+                            !purchase.note &&
+                            !purchase.isOutlier &&
+                            !loggedBy
+                          ) {
+                            return null;
+                          }
+                          return (
+                            <div className="hoot-purchase-meta">
+                              {purchase.isOutlier && (
+                                <span className="hoot-tag hoot-tag--neutral">
+                                  Outlier
+                                </span>
+                              )}
+                              {loggedBy && <span>Logged by {loggedBy.name}</span>}
+                              {purchase.store && <span>{purchase.store}</span>}
+                              {purchase.note && <span>{purchase.note}</span>}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="hoot-purchase-actions">
@@ -809,29 +1204,74 @@ export function ItemInspector({
           <div className="hoot-inspector-section">
             <div className="hoot-group-header">
               <h3 className="hoot-group-title">Product details</h3>
+              {profile?.barcode && !productDraft && (
+                <button
+                  type="button"
+                  className="hoot-btn-ghost"
+                  onClick={() => {
+                    void startProductEdit();
+                  }}
+                >
+                  Edit details
+                </button>
+              )}
             </div>
-            <dl className="hoot-kv-list">
-              <div className="hoot-kv-row">
-                <dt>Barcode</dt>
-                <dd className="tabular-nums" data-testid="nutrition-barcode">
-                  {profile?.barcode || "—"}
-                </dd>
-              </div>
-              <div className="hoot-kv-row">
-                <dt>Brand</dt>
-                <dd data-testid="nutrition-brand">{profile?.brand || "—"}</dd>
-              </div>
-              <div className="hoot-kv-row">
-                <dt>Pack size</dt>
-                <dd className="tabular-nums" data-testid="nutrition-packsize">
-                  {packSizeLabel}
-                </dd>
-              </div>
-              <div className="hoot-kv-row">
-                <dt>Preferred store</dt>
-                <dd>{selectedItem.preferredStore || "—"}</dd>
-              </div>
-            </dl>
+
+            {productError && (
+              <p className="hoot-inline-error" role="alert">
+                {productError}
+              </p>
+            )}
+
+            {productSaved && !productDraft && (
+              <p className="hoot-settings-note" role="status">
+                Saved to the product catalog.
+              </p>
+            )}
+
+            {productDraft ? (
+              <ProductProfileEditor
+                name={productDraft.name || selectedItem.name}
+                profile={productDraft.profile}
+                isSaving={savingProduct}
+                onCancel={() => {
+                  setProductDraft(null);
+                  setProductError(null);
+                }}
+                onSave={(nextName, nextProfile) => {
+                  void handleSaveProduct(nextName, nextProfile);
+                }}
+              />
+            ) : (
+              <dl className="hoot-kv-list">
+                <div className="hoot-kv-row">
+                  <dt>Barcode</dt>
+                  <dd className="tabular-nums" data-testid="nutrition-barcode">
+                    {profile?.barcode || "—"}
+                  </dd>
+                </div>
+                <div className="hoot-kv-row">
+                  <dt>Brand</dt>
+                  <dd data-testid="nutrition-brand">{profile?.brand || "—"}</dd>
+                </div>
+                <div className="hoot-kv-row">
+                  <dt>Pack size</dt>
+                  <dd className="tabular-nums" data-testid="nutrition-packsize">
+                    {packSizeLabel}
+                  </dd>
+                </div>
+                <div className="hoot-kv-row">
+                  <dt>Preferred store</dt>
+                  <dd>{selectedItem.preferredStore || "—"}</dd>
+                </div>
+              </dl>
+            )}
+
+            {!profile?.barcode && (
+              <p className="hoot-inspector-muted">
+                Add a barcode to this item before editing stored product data.
+              </p>
+            )}
           </div>
 
           <div className="hoot-inspector-section">

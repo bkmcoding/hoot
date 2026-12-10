@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --config frontend/vite.config.ts",
+    "dev": "node tools/dev.mjs",
     "build": "vite build --config frontend/vite.config.ts",
     "preview": "node tools/serve-frontend.mjs",
     "lint:design": "node tools/design-token-lint.mjs",
@@ -31,6 +31,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@zxing/browser": "^0.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

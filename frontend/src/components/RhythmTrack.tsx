@@ -20,23 +20,18 @@ function formatTrackDate(iso: string, refYear: number): string {
   }
 }
 
-function getWindowZoneClass(zone: UrgencyZone): string {
+function getZoneClass(zone: UrgencyZone): string {
   switch (zone) {
     case "overdue":
-      return "hoot-rhythm-window--overdue";
+      return "is-overdue";
     case "dueSoon":
-      return "hoot-rhythm-window--soon";
+      return "is-soon";
     case "watch":
-      return "hoot-rhythm-window--watch";
+      return "is-watch";
     case "steady":
     case "paused":
-      return "hoot-rhythm-window--steady";
+      return "is-steady";
   }
-}
-
-function clampPercent(value: number): number {
-  if (!Number.isFinite(value)) return 50;
-  return Math.min(97, Math.max(3, value));
 }
 
 export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProps) {
@@ -86,36 +81,8 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
 
   const recentPurchases = validPurchases.slice(-4);
   const today = startOfDay(referenceDate);
-  const windowStart = parseDate(prediction.windowStart);
-  const predictedDate = parseDate(prediction.predictedDate);
-  const windowEnd = parseDate(prediction.windowEnd);
-
-  const anchors = [
-    ...recentPurchases.map((entry) => entry.dateObj.getTime()),
-    today.getTime(),
-    windowStart.getTime(),
-    predictedDate.getTime(),
-    windowEnd.getTime(),
-  ];
-
-  const rawMin = Math.min(...anchors);
-  const rawMax = Math.max(...anchors);
-  const minSpanMs = Math.max(7, Math.round(prediction.cycleDays)) * 86_400_000;
-  const spanMs = Math.max(rawMax - rawMin, minSpanMs);
-  const paddedMin = rawMin - spanMs * 0.05;
-  const paddedSpan = spanMs * 1.1;
-
-  const toPct = (ms: number): number =>
-    clampPercent(((ms - paddedMin) / paddedSpan) * 100);
-
-  const winStartPct = toPct(windowStart.getTime());
-  const winEndPct = toPct(windowEnd.getTime());
-  const predPct = toPct(predictedDate.getTime());
-  const todayPct = toPct(today.getTime());
-  const todayAlign =
-    todayPct <= 14 ? "left" : todayPct >= 86 ? "right" : "center";
-
-  const recentIntervals = prediction.intervals.slice(-4);
+  const recentIntervals = prediction.intervals.slice(-Math.max(0, recentPurchases.length - 1));
+  const projectedDays = Math.max(1, Math.round(prediction.cycleDays));
 
   return (
     <div
@@ -126,82 +93,73 @@ export function RhythmTrack({ item, prediction, referenceDate }: RhythmTrackProp
     >
       <div className="hoot-rhythm-header">
         <span className="hoot-rhythm-heading">Restock rhythm</span>
-        {prediction.excludedOutlierCount > 0 && (
+        {prediction.excludedOutlierCount > 0 ? (
           <span className="hoot-rhythm-outlier-note tabular-nums">
             {prediction.excludedOutlierCount} outlier
             {prediction.excludedOutlierCount === 1 ? "" : "s"} excluded
           </span>
-        )}
-      </div>
-
-      <div className="hoot-rhythm-bar-wrap">
-        <div className="hoot-rhythm-bar">
-          <div
-            className={`hoot-rhythm-window ${getWindowZoneClass(prediction.zone)}`}
-            style={{
-              left: `${winStartPct}%`,
-              width: `${Math.max(4, winEndPct - winStartPct)}%`,
-            }}
-            title={`Predicted window: ${formatTrackDate(prediction.windowStart, refYear)} – ${formatTrackDate(prediction.windowEnd, refYear)}`}
-          />
-
-          <div
-            className="hoot-rhythm-predicted"
-            style={{ left: `${predPct}%` }}
-            title={`Target restock: ${formatTrackDate(prediction.predictedDate, refYear)}`}
-          />
-
-          <div
-            className="hoot-rhythm-today"
-            data-align={todayAlign}
-            style={{ left: `${todayPct}%` }}
-            title={`Today: ${formatTrackDate(toISODate(today), refYear)}`}
-          >
-            <span className="hoot-rhythm-today-label">Today</span>
-          </div>
-
-          {recentPurchases.map(({ purchase, dateObj }) => (
-            <span
-              key={purchase.id}
-              role="img"
-              className="hoot-rhythm-dot"
-              style={{ left: `${toPct(dateObj.getTime())}%` }}
-              title={`Purchased ${formatTrackDate(purchase.date, refYear)} (${purchase.quantity} ${purchase.unit ?? item.unit})`}
-              aria-label={`Purchased ${purchase.date}`}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="hoot-rhythm-gaps tabular-nums">
-        {recentIntervals.length > 0 ? (
-          <>
-            <span className="hoot-rhythm-gaps-label">Recent gaps:</span>
-            <span className="hoot-rhythm-gap-list">
-              {recentIntervals.map((interval, idx) => (
-                <span
-                  key={`${interval.fromDate}-${interval.toDate}-${idx}`}
-                  className="hoot-tag hoot-tag--neutral"
-                >
-                  {interval.rawDays}d
-                </span>
-              ))}
-            </span>
-          </>
         ) : (
-          <span className="hoot-rhythm-gaps-label">
-            Cold-start baseline ({Math.round(prediction.cycleDays)}d cycle ·{" "}
-            {prediction.validPurchaseCount} logged)
+          <span className="hoot-rhythm-outlier-note tabular-nums">
+            {prediction.intervals.length > 0
+              ? `${projectedDays}d avg cycle`
+              : `${projectedDays}d baseline`}
           </span>
         )}
       </div>
+
+      <ol className="hoot-rhythm-steps tabular-nums">
+        {recentPurchases.map(({ purchase }, index) => {
+          const gap = index > 0 ? recentIntervals[index - 1] : undefined;
+          return (
+            <li key={purchase.id} className="hoot-rhythm-step">
+              {index > 0 && (
+                <span className="hoot-rhythm-connector" aria-hidden="true">
+                  <span className="hoot-rhythm-connector-line" />
+                  {gap && (
+                    <span className="hoot-rhythm-gap-pill">{gap.rawDays}d</span>
+                  )}
+                </span>
+              )}
+              <div
+                className="hoot-rhythm-node"
+                title={`Purchased ${formatTrackDate(purchase.date, refYear)} (${purchase.quantity} ${purchase.unit ?? item.unit})`}
+              >
+                <span className="hoot-rhythm-dot-circle" aria-hidden="true" />
+                <span className="hoot-rhythm-node-date">
+                  {formatTrackDate(purchase.date, refYear)}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+
+        <li className="hoot-rhythm-step">
+          {recentPurchases.length > 0 && (
+            <span className="hoot-rhythm-connector is-projected" aria-hidden="true">
+              <span className="hoot-rhythm-connector-line" />
+              <span className="hoot-rhythm-gap-pill is-projected">
+                ~{projectedDays}d
+              </span>
+            </span>
+          )}
+          <div
+            className={`hoot-rhythm-node is-target ${getZoneClass(prediction.zone)}`}
+            title={`Target restock: ${formatTrackDate(prediction.predictedDate, refYear)}`}
+          >
+            <span className="hoot-rhythm-dot-circle" aria-hidden="true" />
+            <span className="hoot-rhythm-node-date">
+              {formatTrackDate(prediction.predictedDate, refYear)}
+            </span>
+          </div>
+        </li>
+      </ol>
 
       <div className="hoot-rhythm-legend tabular-nums">
         <span>
           Window: {formatTrackDate(prediction.windowStart, refYear)} –{" "}
           {formatTrackDate(prediction.windowEnd, refYear)}
         </span>
-        <span>Target: {formatTrackDate(prediction.predictedDate, refYear)}</span>
+        <span>Today: {formatTrackDate(toISODate(today), refYear)}</span>
       </div>
     </div>
   );

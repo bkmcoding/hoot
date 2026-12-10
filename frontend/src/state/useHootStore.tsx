@@ -16,6 +16,7 @@ import {
   toISODate,
 } from "../domain/prediction";
 import { deriveLatestPurchaseUnitPrice } from "../domain/pricing";
+import { barcodesMatch } from "../domain/productLookup";
 import {
   commitShopRun,
   createEmptyInCartSession,
@@ -34,6 +35,7 @@ import {
   type Item,
   type MemberRole,
   type PredictionResult,
+  type ProductProfile,
   type Purchase,
   type TripBatch,
 } from "../domain/types";
@@ -44,8 +46,20 @@ import {
   sanitizeMembers,
   saveState,
 } from "./storage";
+import {
+  createRemoteHousehold,
+  fetchRemoteState,
+  getActiveHouseholdId,
+  isLocalOnlyMode,
+  listRemoteHouseholds,
+  pushRemoteState,
+  setActiveHouseholdId as persistActiveHouseholdId,
+  type HouseholdSummary,
+  type SyncStatus,
+} from "./syncClient";
 
 export type HootRoute = "today" | "shop" | "catalog" | "planning" | "settings";
+export type SettingsTab = "app" | "dietary" | "profiles";
 
 export interface ToastState {
   id: string;
@@ -95,6 +109,8 @@ export interface HootStoreValue {
   referenceDate: Date;
   activeRoute: HootRoute;
   setActiveRoute: (route: HootRoute) => void;
+  settingsTab: SettingsTab;
+  setSettingsTab: (tab: SettingsTab) => void;
   selectedItemId: string | null;
   setSelectedItemId: (id: string | null) => void;
   isAddDialogOpen: boolean;
@@ -124,17 +140,33 @@ export interface HootStoreValue {
     patch: Partial<
       Pick<
         HouseholdMember,
-        "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+        | "name"
+        | "role"
+        | "avatarUrl"
+        | "avatarPreset"
+        | "dietaryNote"
+        | "preferredStore"
+        | "allergens"
+        | "statusTag"
+        | "defaultView"
       >
     >
   ) => void;
   removeMember: (memberId: string) => void;
   upsertItem: (input: UpsertItemInput) => Item;
   patchItem: (itemId: string, patch: Partial<Item>) => void;
+  refreshProductProfile: (barcode: string, profile: ProductProfile) => void;
   deleteItem: (itemId: string) => void;
   toggleOutlierPurchase: (itemId: string, purchaseId: string) => void;
   updatePurchase: (itemId: string, purchaseId: string, patch: Partial<Purchase>) => void;
   resetDemo: () => void;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  syncNow: () => Promise<void>;
+  activeHouseholdId: string;
+  households: HouseholdSummary[];
+  switchHousehold: (householdId: string) => Promise<void>;
+  createHousehold: (name: string) => Promise<HouseholdSummary | null>;
 }
 
 export interface HootProviderProps {
@@ -183,6 +215,7 @@ export function HootProvider({
   stateRef.current = state;
 
   const [activeRoute, setActiveRoute] = useState<HootRoute>(initialRoute);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("app");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [addDialogPrefill, setAddDialogPrefill] = useState<AddDialogPrefill | null>(null);
@@ -190,6 +223,85 @@ export function HootProvider({
   const undoStackRef = useRef<UndoEntry[]>([]);
   const [undoRevision, setUndoRevision] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [activeHouseholdId, setActiveHouseholdIdState] = useState<string>(
+    () => getActiveHouseholdId()
+  );
+  const activeHouseholdIdRef = useRef<string>(activeHouseholdId);
+  activeHouseholdIdRef.current = activeHouseholdId;
+  const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A normal open reads PostgreSQL through the API. Only an explicit offline
+  // flag (used by the browser test suite) keeps the app on localStorage.
+  const isRemoteSyncEnabled =
+    initialState === undefined && !isLocalOnlyMode();
+
+  const scheduleRemotePush = useCallback(
+    (nextState: HootState) => {
+      if (!isRemoteSyncEnabled) return;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(async () => {
+        setSyncStatus("syncing");
+        const result = await pushRemoteState(
+          activeHouseholdIdRef.current,
+          nextState
+        );
+        setSyncStatus(result.status === "ok" ? "synced" : "offline");
+        if (result.status === "ok") {
+          setLastSyncedAt(new Date().toISOString());
+          const list = await listRemoteHouseholds();
+          if (list) setHouseholds(list);
+        }
+      }, 350);
+    },
+    [isRemoteSyncEnabled]
+  );
+
+  useEffect(() => {
+    if (!isRemoteSyncEnabled) return;
+    let cancelled = false;
+    (async () => {
+      setSyncStatus("syncing");
+      const currentId = activeHouseholdIdRef.current;
+      const remote = await fetchRemoteState(
+        currentId,
+        stateRef.current.household
+      );
+      if (cancelled) return;
+
+      if (remote.status === "ok") {
+        const merged: HootState = {
+          ...remote.state,
+          inCartSession: stateRef.current.inCartSession,
+        };
+        stateRef.current = merged;
+        setState(merged);
+        saveState(merged);
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } else if (remote.status === "not_found") {
+        const pushed = await pushRemoteState(currentId, stateRef.current);
+        if (!cancelled) {
+          setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
+          if (pushed.status === "ok") setLastSyncedAt(new Date().toISOString());
+        }
+      } else {
+        setSyncStatus("offline");
+      }
+
+      const list = await listRemoteHouseholds();
+      if (!cancelled && list) {
+        setHouseholds(list);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [isRemoteSyncEnabled]);
 
   useEffect(() => {
     saveState(state);
@@ -212,8 +324,9 @@ export function HootProvider({
       stateRef.current = nextState;
       setState(nextState);
       saveState(nextState);
+      scheduleRemotePush(nextState);
     },
-    []
+    [scheduleRemotePush]
   );
 
   const dismissToast = useCallback(() => {
@@ -302,6 +415,9 @@ export function HootProvider({
         ...(store ? { store } : {}),
         ...(options.isOutlier ? { isOutlier: true } : {}),
         ...(options.note ? { note: options.note } : {}),
+        ...(current.household.activeMemberId
+          ? { loggedByMemberId: current.household.activeMemberId }
+          : {}),
       };
 
       const nextItems = current.items.map((item) =>
@@ -634,7 +750,15 @@ export function HootProvider({
       patch: Partial<
         Pick<
           HouseholdMember,
-          "name" | "role" | "avatarUrl" | "avatarPreset" | "dietaryNote"
+          | "name"
+          | "role"
+          | "avatarUrl"
+          | "avatarPreset"
+          | "dietaryNote"
+          | "preferredStore"
+          | "allergens"
+          | "statusTag"
+          | "defaultView"
         >
       >
     ) => {
@@ -652,6 +776,22 @@ export function HootProvider({
           "dietaryNote" in patch
             ? patch.dietaryNote?.trim() || undefined
             : member.dietaryNote;
+        const nextPreferredStore =
+          "preferredStore" in patch
+            ? patch.preferredStore?.trim() || undefined
+            : member.preferredStore;
+        const nextAllergens =
+          "allergens" in patch
+            ? patch.allergens && patch.allergens.length > 0
+              ? patch.allergens
+              : undefined
+            : member.allergens;
+        const nextStatusTag =
+          "statusTag" in patch
+            ? patch.statusTag?.trim() || undefined
+            : member.statusTag;
+        const nextDefaultView =
+          "defaultView" in patch ? patch.defaultView || undefined : member.defaultView;
         return {
           ...member,
           name: nextName,
@@ -659,6 +799,10 @@ export function HootProvider({
           avatarUrl: nextAvatarUrl,
           avatarPreset: nextAvatarPreset,
           dietaryNote: nextDietaryNote,
+          preferredStore: nextPreferredStore,
+          allergens: nextAllergens,
+          statusTag: nextStatusTag,
+          defaultView: nextDefaultView,
         };
       });
       commitState(buildMemberUpdatedState(current, nextMembers));
@@ -741,6 +885,30 @@ export function HootProvider({
           ...item,
           ...patch,
           id: item.id,
+          updatedAt: nowIso,
+        };
+      });
+      if (changed) {
+        commitState({ ...current, items: nextItems });
+      }
+    },
+    [commitState, refDate]
+  );
+
+  // A catalog edit must reach every item that copied that barcode, not just the selected one.
+  const refreshProductProfile = useCallback(
+    (barcode: string, profile: ProductProfile) => {
+      const current = stateRef.current;
+      const nowIso = toISODate(refDate);
+      let changed = false;
+      const nextItems = current.items.map((item) => {
+        if (!barcodesMatch(item.productProfile?.barcode, barcode)) return item;
+        changed = true;
+        return {
+          ...item,
+          productProfile: item.productProfile?.barcode
+            ? { ...profile, barcode: item.productProfile.barcode }
+            : profile,
           updatedAt: nowIso,
         };
       });
@@ -852,8 +1020,61 @@ export function HootProvider({
     setSelectedItemId(null);
     stateRef.current = fresh;
     setState(fresh);
+    scheduleRemotePush(fresh);
     setToast({ id: makeId("toast"), message: "Demo dataset restored", canUndo: false });
-  }, [refDate]);
+  }, [refDate, scheduleRemotePush]);
+
+  const switchHousehold = useCallback(
+    async (householdId: string) => {
+      const trimmed = householdId.trim();
+      if (!trimmed) return;
+      persistActiveHouseholdId(trimmed);
+      activeHouseholdIdRef.current = trimmed;
+      setActiveHouseholdIdState(trimmed);
+      undoStackRef.current = [];
+      setSelectedItemId(null);
+
+      if (!isRemoteSyncEnabled) return;
+      setSyncStatus("syncing");
+      const remote = await fetchRemoteState(trimmed, stateRef.current.household);
+      if (remote.status === "ok") {
+        const merged: HootState = {
+          ...remote.state,
+          inCartSession: stateRef.current.inCartSession,
+        };
+        stateRef.current = merged;
+        setState(merged);
+        saveState(merged);
+        setSyncStatus("synced");
+        setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
+      } else if (remote.status === "not_found") {
+        const fresh = resetState(refDate);
+        stateRef.current = fresh;
+        setState(fresh);
+        saveState(fresh);
+        const pushed = await pushRemoteState(trimmed, fresh);
+        setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
+        setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
+      } else {
+        setSyncStatus("offline");
+      }
+      const list = await listRemoteHouseholds();
+      if (list) setHouseholds(list);
+    },
+    [isRemoteSyncEnabled, refDate]
+  );
+
+  const createHousehold = useCallback(
+    async (name: string): Promise<HouseholdSummary | null> => {
+      const trimmed = name.trim();
+      if (!trimmed || !isRemoteSyncEnabled) return null;
+      const created = await createRemoteHousehold(trimmed);
+      if (!created) return null;
+      await switchHousehold(created.id);
+      return created;
+    },
+    [isRemoteSyncEnabled, switchHousehold]
+  );
 
   const predictionsById = useMemo(() => {
     const map: Record<string, PredictionResult> = {};
@@ -867,6 +1088,25 @@ export function HootProvider({
     return map;
   }, [state.items, state.household, refDate]);
 
+  const syncNow = useCallback(async () => {
+    if (!isRemoteSyncEnabled) return;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    setSyncStatus("syncing");
+    const result = await pushRemoteState(
+      activeHouseholdIdRef.current,
+      stateRef.current
+    );
+    setSyncStatus(result.status === "ok" ? "synced" : "offline");
+    if (result.status === "ok") {
+      setLastSyncedAt(new Date().toISOString());
+      const list = await listRemoteHouseholds();
+      if (list) setHouseholds(list);
+    }
+  }, [isRemoteSyncEnabled]);
+
   const value = useMemo<HootStoreValue>(
     () => ({
       state,
@@ -878,6 +1118,8 @@ export function HootProvider({
       referenceDate: refDate,
       activeRoute,
       setActiveRoute,
+      settingsTab,
+      setSettingsTab,
       selectedItemId,
       setSelectedItemId,
       isAddDialogOpen,
@@ -906,16 +1148,25 @@ export function HootProvider({
       removeMember,
       upsertItem,
       patchItem,
+      refreshProductProfile,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,
       resetDemo,
+      syncStatus,
+      lastSyncedAt,
+      syncNow,
+      activeHouseholdId,
+      households,
+      switchHousehold,
+      createHousehold,
     }),
     [
       state,
       predictionsById,
       refDate,
       activeRoute,
+      settingsTab,
       selectedItemId,
       isAddDialogOpen,
       addDialogPrefill,
@@ -943,10 +1194,18 @@ export function HootProvider({
       removeMember,
       upsertItem,
       patchItem,
+      refreshProductProfile,
       deleteItem,
       toggleOutlierPurchase,
       updatePurchase,
       resetDemo,
+      syncStatus,
+      lastSyncedAt,
+      syncNow,
+      activeHouseholdId,
+      households,
+      switchHousehold,
+      createHousehold,
     ]
   );
 

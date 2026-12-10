@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AddOrScanDialog } from "../../frontend/src/components/AddOrScanDialog";
 import { AppShell } from "../../frontend/src/components/AppShell";
 import { parseDate } from "../../frontend/src/domain/prediction";
@@ -17,6 +17,12 @@ function CatalogHarness() {
       <div data-testid="harness-selected-id">{selectedItemId ?? ""}</div>
       <div data-testid="harness-item-count">{items.length}</div>
       <div data-testid="harness-advanced-mode">{String(household.advancedMode)}</div>
+      <div data-testid="harness-milk-brand">
+        {items.find((item) => item.id === "item-whole-milk")?.productProfile?.brand ?? ""}
+      </div>
+      <div data-testid="harness-copy-brand">
+        {items.find((item) => item.id === "item-milk-copy")?.productProfile?.brand ?? ""}
+      </div>
       <AppShell>
         <CatalogView />
         <AddOrScanDialog />
@@ -208,6 +214,110 @@ describe("ItemInspector & RhythmTrack", () => {
     expect(screen.getByTestId("harness-selected-id").textContent).toBe("");
   });
 
+  it("loads the stored catalog row, saves a change, and updates every item with that barcode", async () => {
+    const initial = createInitialState(REF_DATE);
+    const milk = initial.items.find((item) => item.id === "item-whole-milk")!;
+    // A second item copied the same barcode and holds an older profile copy.
+    initial.items = [
+      ...initial.items,
+      {
+        ...milk,
+        id: "item-milk-copy",
+        name: "Milk copy",
+        productProfile: { ...milk.productProfile, brand: "Old Brand" },
+      },
+    ];
+
+    let putBody: { name?: string; profile?: { brand?: string } } | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.includes("/api/products")) {
+          // Keep the app on its local state.
+          return new Response("", { status: 503 });
+        }
+        if (init?.method === "PUT") {
+          putBody = JSON.parse(String(init.body));
+          return new Response(JSON.stringify({ profile: putBody?.profile, updatedItems: 2 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.endsWith("/api/products")) {
+          return new Response("[]", { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            profile: {
+              barcode: "0041190468126",
+              brand: "Stored Brand",
+              packSize: { amount: 1, unit: "gallon", servings: 16 },
+              nutrition: { nutriScore: "B", allergens: ["Dairy"] },
+            },
+            suggestion: {
+              name: "Whole Milk (stored)",
+              category: "Dairy & Eggs",
+              aisle: "Dairy & Eggs",
+              unit: "gallon",
+              standardPackUnits: 1,
+              baselineDays: 7,
+              scalesWithHousehold: true,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      })
+    );
+
+    render(
+      <HootProvider referenceDate={REF_DATE} initialState={initial} initialRoute="catalog">
+        <CatalogHarness />
+      </HootProvider>
+    );
+
+    fireEvent.click(
+      within(screen.getByTestId("catalog-row-item-whole-milk")).getByRole("button", {
+        name: /inspect whole milk/i,
+      })
+    );
+
+    const inspector = screen.getByTestId("item-inspector");
+    fireEvent.click(within(inspector).getByRole("tab", { name: /product & nutrition/i }));
+    const panel = within(inspector).getByRole("tabpanel", { name: /product & nutrition/i });
+
+    fireEvent.click(within(panel).getByRole("button", { name: /edit details/i }));
+
+    const nameInput = (await within(panel).findByLabelText(/product name/i)) as HTMLInputElement;
+    // The form shows the stored catalog row, not the item's own copy.
+    expect(nameInput.value).toBe("Whole Milk (stored)");
+    expect((within(panel).getByLabelText(/^brand$/i) as HTMLInputElement).value).toBe(
+      "Stored Brand"
+    );
+
+    fireEvent.change(within(panel).getByLabelText(/^brand$/i), {
+      target: { value: "Corrected Brand" },
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: /save product/i }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("item-inspector")).getByText(
+          /saved to the product catalog/i
+        )
+      ).toBeInTheDocument()
+    );
+
+    expect(putBody?.profile?.brand).toBe("Corrected Brand");
+    expect(within(screen.getByTestId("item-inspector")).getByTestId("nutrition-brand")).toHaveTextContent(
+      "Corrected Brand"
+    );
+    expect(screen.getByTestId("harness-milk-brand").textContent).toBe("Corrected Brand");
+    expect(screen.getByTestId("harness-copy-brand").textContent).toBe("Corrected Brand");
+
+    vi.unstubAllGlobals();
+  });
+
   it("displays Product & Nutrition metadata, allergen conflict alert, and clean dashes when nutrition fields are missing", () => {
     const initial = createInitialState(REF_DATE);
     initial.household.restrictedAllergens = ["Tree nuts", "Dairy"];
@@ -371,10 +481,6 @@ describe("CatalogView & TodayView Split Inspector", () => {
     expect(
       within(inspector).getByRole("heading", { name: "Whole Milk" })
     ).toBeInTheDocument();
-    expect(within(inspector).getByTestId("due-bar")).toHaveAttribute(
-      "data-zone",
-      "overdue"
-    );
     expect(within(inspector).getByTestId("horizon-lane")).toBeInTheDocument();
     expect(within(inspector).getByTestId("rhythm-track")).toBeInTheDocument();
 

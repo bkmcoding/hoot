@@ -1,51 +1,97 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AddOrScanDialog } from "./components/AddOrScanDialog";
 import { AppShell } from "./components/AppShell";
-import { HootProvider, useHootStore, type HootRoute } from "./state/useHootStore";
+import { buildAppPath, parseAppLocation } from "./state/router";
+import { HootProvider, useHootStore } from "./state/useHootStore";
 import { CatalogView } from "./views/CatalogView";
 import { PlanningView } from "./views/PlanningView";
 import { SettingsView } from "./views/SettingsView";
 import { ShopView } from "./views/ShopView";
 import { TodayView } from "./views/TodayView";
 
-const VALID_HASH_ROUTES = new Set<HootRoute>([
-  "today",
-  "shop",
-  "catalog",
-  "planning",
-  "settings",
-]);
-
-function readHashRoute(): HootRoute | null {
-  if (typeof window === "undefined") return null;
-  const raw = window.location.hash.replace(/^#\/?/, "").trim().toLowerCase();
-  if (raw === "pantry") return "catalog";
-  return VALID_HASH_ROUTES.has(raw as HootRoute) ? (raw as HootRoute) : null;
-}
-
 function ActiveRouteContent() {
-  const { activeRoute, setActiveRoute, setSelectedItemId } = useHootStore();
+  const {
+    activeRoute,
+    setActiveRoute,
+    settingsTab,
+    setSettingsTab,
+    selectedItemId,
+    setSelectedItemId,
+    household,
+  } = useHootStore();
 
+  const initializedRef = useRef(false);
+  const applyingPopStateRef = useRef(false);
+
+  // 1. Hydrate initial route/tab/item from window.location and listen to popstate / hashchange
   useEffect(() => {
-    const initial = readHashRoute();
-    if (initial && initial !== activeRoute) {
-      setSelectedItemId(null);
-      setActiveRoute(initial);
-    }
+    const applyFromWindow = (isInitial: boolean) => {
+      const parsed = parseAppLocation(
+        window.location.pathname,
+        window.location.hash
+      );
+      applyingPopStateRef.current = true;
 
-    const handleHashChange = () => {
-      const next = readHashRoute();
-      if (next) {
-        setSelectedItemId(null);
-        setActiveRoute(next);
+      let targetRoute = parsed.route;
+      if (isInitial && !parsed.isExplicit) {
+        const activeMember = household.members.find(
+          (m) => m.id === household.activeMemberId
+        );
+        if (activeMember?.defaultView) {
+          targetRoute = activeMember.defaultView;
+        }
       }
+
+      setActiveRoute(targetRoute);
+      setSettingsTab(parsed.settingsTab);
+      setSelectedItemId(parsed.selectedItemId);
+
+      const canonical = buildAppPath({
+        route: targetRoute,
+        settingsTab: parsed.settingsTab,
+        selectedItemId: parsed.selectedItemId,
+      });
+      if (
+        isInitial &&
+        (window.location.pathname !== canonical || window.location.hash !== "")
+      ) {
+        window.history.replaceState(null, "", canonical);
+      }
+
+      // Release popstate guard on next microtask after React state commits
+      queueMicrotask(() => {
+        applyingPopStateRef.current = false;
+      });
     };
 
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-    // Sync initial hash once on mount and on subsequent hashchange events
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      applyFromWindow(true);
+    }
+
+    const handlePopState = () => applyFromWindow(false);
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("hashchange", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("hashchange", handlePopState);
+    };
+    // Run once on mount to bind browser history listeners
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setActiveRoute, setSelectedItemId]);
+  }, []);
+
+  // 2. Push new history entry whenever activeRoute, settingsTab, or selectedItemId changes
+  useEffect(() => {
+    if (!initializedRef.current || applyingPopStateRef.current) return;
+    const nextPath = buildAppPath({
+      route: activeRoute,
+      settingsTab,
+      selectedItemId,
+    });
+    if (window.location.pathname !== nextPath || window.location.hash !== "") {
+      window.history.pushState(null, "", nextPath);
+    }
+  }, [activeRoute, settingsTab, selectedItemId]);
 
   return (
     <>

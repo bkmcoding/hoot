@@ -1,17 +1,27 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   MemberAvatar,
   resolveMemberAvatarPreset,
 } from "../components/MemberAvatar";
 import { toISODate } from "../domain/prediction";
 import { getAllergenConflicts } from "../domain/productLookup";
+import { createDefaultHousehold } from "../domain/seedData";
 import {
   MEMBER_AVATAR_PRESETS,
   type ConfidenceStrictness,
   type MemberAvatarPreset,
+  type MemberDefaultView,
   type MemberRole,
 } from "../domain/types";
-import { useHootStore } from "../state/useHootStore";
+import { getApiBaseUrl, setApiBaseUrl } from "../state/syncClient";
+import { useHootStore, type SettingsTab } from "../state/useHootStore";
 import { processAvatarFile } from "../utils/avatarImage";
 
 const COMMON_ALLERGENS = [
@@ -23,6 +33,21 @@ const COMMON_ALLERGENS = [
   "Eggs",
   "Shellfish",
 ] as const;
+
+const DIETARY_PREFERENCES = [
+  "Vegetarian",
+  "Vegan",
+  "Gluten-free",
+  "Dairy-free",
+  "Low-sodium",
+  "Organic-preferred",
+] as const;
+
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "app", label: "Application" },
+  { id: "dietary", label: "Dietary & Allergens" },
+  { id: "profiles", label: "Household & Profiles" },
+];
 
 const AVATAR_PRESET_LABELS: Record<MemberAvatarPreset, string> = {
   sage: "Sage",
@@ -44,11 +69,23 @@ export function SettingsView() {
     referenceDate,
     updateSettings,
     addMember,
+    setActiveMember,
     updateMember,
     removeMember,
     resetDemo,
+    syncStatus,
+    lastSyncedAt,
+    syncNow,
+    activeHouseholdId,
+    households,
+    switchHousehold,
+    createHousehold,
+    settingsTab,
+    setSettingsTab,
   } = useHootStore();
 
+  const [newHouseholdName, setNewHouseholdName] = useState("");
+  const [apiUrlDraft, setApiUrlDraft] = useState(() => getApiBaseUrl());
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberRole, setNewMemberRole] = useState<MemberRole>("adult");
   const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
@@ -196,6 +233,21 @@ export function SettingsView() {
     setDataStatus("Demo dataset restored.");
   };
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % SETTINGS_TABS.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = SETTINGS_TABS.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const target = SETTINGS_TABS[nextIndex];
+      setSettingsTab(target.id);
+      document.getElementById(`settings-tab-${target.id}`)?.focus();
+    }
+  };
+
   return (
     <section className="hoot-settings" aria-labelledby="view-heading">
       <header className="hoot-view-header">
@@ -204,12 +256,48 @@ export function SettingsView() {
             Settings
           </h1>
           <p className="hoot-view-subtitle">
-            Restock windows, dietary rules, data backup, and household user profiles.
+            {settingsTab === "app"
+              ? "Prediction windows, store aisle order, database sync, and data backup."
+              : settingsTab === "dietary"
+                ? "Household-wide allergen flags, dietary preferences, and member restrictions."
+                : "Households, scaling multiplier, and individual member profiles."}
           </p>
         </div>
       </header>
 
-      <div className="hoot-settings-sections">
+      <div
+        className="hoot-settings-tabs"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {SETTINGS_TABS.map((tab, index) => {
+          const isSelected = settingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`settings-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              className={`hoot-settings-tab${isSelected ? " is-active" : ""}`}
+              onClick={() => setSettingsTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className={`hoot-settings-sections${
+          settingsTab !== "app" ? " is-single" : ""
+        }`}
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${settingsTab}`}
+      >
+        {settingsTab === "app" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-advanced-heading"
@@ -373,7 +461,9 @@ export function SettingsView() {
             </div>
           )}
         </section>
+        )}
 
+        {settingsTab === "dietary" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-allergens-heading"
@@ -453,8 +543,74 @@ export function SettingsView() {
               </span>
             )}
           </div>
-        </section>
 
+          <div className="hoot-field">
+            <span className="hoot-label">Household dietary preferences</span>
+            <div
+              className="hoot-chip-row"
+              role="group"
+              aria-label="Household dietary preferences"
+            >
+              {DIETARY_PREFERENCES.map((pref) => {
+                const currentPrefs = household.dietaryPreferences ?? [];
+                const active = currentPrefs.some(
+                  (entry) => normalizeAllergenKey(entry) === normalizeAllergenKey(pref)
+                );
+                return (
+                  <button
+                    key={pref}
+                    type="button"
+                    className={`hoot-preset-chip${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      const next = active
+                        ? currentPrefs.filter(
+                            (entry) =>
+                              normalizeAllergenKey(entry) !== normalizeAllergenKey(pref)
+                          )
+                        : [...currentPrefs, pref];
+                      updateSettings({ dietaryPreferences: next });
+                    }}
+                  >
+                    <span>{pref}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="hoot-field">
+            <span className="hoot-label">Member restrictions at a glance</span>
+            <ul className="hoot-aisle-order-list" data-testid="dietary-member-summary">
+              {household.members.map((member) => {
+                const personal = member.allergens ?? [];
+                return (
+                  <li key={member.id} className="hoot-aisle-order-row">
+                    <span>
+                      <strong>{member.name}</strong>
+                      {" — "}
+                      {personal.length > 0 ? personal.join(", ") : "No personal flags"}
+                      {member.dietaryNote ? ` · ${member.dietaryNote}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="hoot-btn-ghost"
+                      onClick={() => {
+                        setSettingsTab("profiles");
+                        setExpandedMemberId(member.id);
+                      }}
+                    >
+                      Edit profile
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+        )}
+
+        {settingsTab === "app" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-data-heading"
@@ -524,7 +680,123 @@ export function SettingsView() {
             </p>
           )}
         </section>
+        )}
 
+        {settingsTab === "app" && (
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-aisles-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-aisles-heading" className="hoot-group-title">
+              Store aisle order
+            </h2>
+            <button
+              type="button"
+              className="hoot-btn-ghost"
+              onClick={() =>
+                updateSettings({ aisleOrder: createDefaultHousehold().aisleOrder })
+              }
+            >
+              Reset order
+            </button>
+          </div>
+          <p className="hoot-settings-note">
+            Controls the walking order used when grouping items in Shop.
+          </p>
+          <ol className="hoot-aisle-order-list" data-testid="settings-aisle-order">
+            {household.aisleOrder.map((aisle, index) => (
+              <li key={aisle} className="hoot-aisle-order-row">
+                <span>
+                  <span className="tabular-nums">{index + 1}.</span> {aisle}
+                </span>
+                <div className="hoot-aisle-order-actions">
+                  <button
+                    type="button"
+                    className="hoot-btn-ghost"
+                    aria-label={`Move ${aisle} up`}
+                    disabled={index === 0}
+                    onClick={() => {
+                      const next = [...household.aisleOrder];
+                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                      updateSettings({ aisleOrder: next });
+                    }}
+                  >
+                    Up
+                  </button>
+                  <button
+                    type="button"
+                    className="hoot-btn-ghost"
+                    aria-label={`Move ${aisle} down`}
+                    disabled={index === household.aisleOrder.length - 1}
+                    onClick={() => {
+                      const next = [...household.aisleOrder];
+                      [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                      updateSettings({ aisleOrder: next });
+                    }}
+                  >
+                    Down
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        )}
+
+        {settingsTab === "app" && (
+        <section
+          className="hoot-settings-section"
+          aria-labelledby="settings-sync-heading"
+        >
+          <div className="hoot-group-header">
+            <h2 id="settings-sync-heading" className="hoot-group-title">
+              Database &amp; sync
+            </h2>
+            <span className="hoot-group-count tabular-nums">
+              {syncStatus === "synced"
+                ? "Synced"
+                : syncStatus === "syncing"
+                  ? "Syncing…"
+                  : syncStatus === "offline"
+                    ? "Offline (local)"
+                    : "Local"}
+            </span>
+          </div>
+          <div className="hoot-field">
+            <label htmlFor="settings-api-url" className="hoot-label">
+              Backend API URL
+            </label>
+            <div className="hoot-inline-input-row">
+              <input
+                id="settings-api-url"
+                type="url"
+                className="hoot-input"
+                value={apiUrlDraft}
+                onChange={(event) => setApiUrlDraft(event.target.value)}
+                onBlur={() => setApiBaseUrl(apiUrlDraft)}
+              />
+              <button
+                type="button"
+                className="hoot-btn-outline"
+                onClick={() => {
+                  setApiBaseUrl(apiUrlDraft);
+                  void syncNow();
+                }}
+              >
+                Sync now
+              </button>
+            </div>
+          </div>
+          <p className="hoot-settings-note tabular-nums">
+            {lastSyncedAt
+              ? `Last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}.`
+              : "Changes save to local storage immediately and sync when the backend is reachable."}
+          </p>
+        </section>
+        )}
+
+        {settingsTab === "profiles" && (
         <section
           className="hoot-settings-section"
           aria-labelledby="settings-profiles-heading"
@@ -535,9 +807,119 @@ export function SettingsView() {
             </h2>
             <span className="hoot-group-count tabular-nums">
               {household.members.length}{" "}
-              {household.members.length === 1 ? "member" : "members"}
+              {household.members.length === 1 ? "member" : "members"} ·{" "}
+              {syncStatus === "synced"
+                ? "Synced"
+                : syncStatus === "syncing"
+                  ? "Syncing…"
+                  : syncStatus === "offline"
+                    ? "Offline (local)"
+                    : "Local"}
             </span>
           </div>
+
+          <div className="hoot-settings-grid">
+            <div className="hoot-field">
+              <label htmlFor="settings-household-name" className="hoot-label">
+                Household name
+              </label>
+              <input
+                id="settings-household-name"
+                type="text"
+                className="hoot-input"
+                placeholder="My Household"
+                defaultValue={household.name ?? "My Household"}
+                key={`hh-name:${activeHouseholdId}:${household.name ?? ""}`}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
+                  } else if (event.key === "Escape") {
+                    event.currentTarget.value = household.name ?? "My Household";
+                    event.currentTarget.blur();
+                  }
+                }}
+                onBlur={(event) => {
+                  const next = event.target.value.trim();
+                  if (next && next !== (household.name ?? "")) {
+                    updateSettings({ name: next });
+                  } else if (!next) {
+                    event.target.value = household.name ?? "My Household";
+                  }
+                }}
+              />
+            </div>
+
+            <div className="hoot-field">
+              <label htmlFor="settings-household-select" className="hoot-label">
+                Active household
+              </label>
+              <select
+                id="settings-household-select"
+                className="hoot-select"
+                value={activeHouseholdId}
+                onChange={(event) => {
+                  void switchHousehold(event.target.value);
+                }}
+              >
+                {!households.some((h) => h.id === activeHouseholdId) && (
+                  <option value={activeHouseholdId}>
+                    Current household ({activeHouseholdId.slice(0, 8)})
+                  </option>
+                )}
+                {households.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.memberCount}{" "}
+                    {h.memberCount === 1 ? "member" : "members"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <form
+              className="hoot-field"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const trimmed = newHouseholdName.trim();
+                if (!trimmed) return;
+                const created = await createHousehold(trimmed);
+                if (created) {
+                  setNewHouseholdName("");
+                  setDataStatus(`Created and switched to "${created.name}".`);
+                } else {
+                  setDataStatus("Could not create household while backend is offline.");
+                }
+              }}
+            >
+              <label htmlFor="settings-new-household" className="hoot-label">
+                New household
+              </label>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  id="settings-new-household"
+                  type="text"
+                  className="hoot-input"
+                  placeholder="e.g. Lakehouse Pantry"
+                  value={newHouseholdName}
+                  onChange={(event) => setNewHouseholdName(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="hoot-btn-outline"
+                  disabled={!newHouseholdName.trim()}
+                >
+                  Create
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <p className="hoot-settings-note tabular-nums" data-testid="settings-scaling-summary">
+            Effective household multiplier: <strong>×{weightedHouseholdSize}</strong> (
+            {household.adults} {household.adults === 1 ? "adult" : "adults"},{" "}
+            {household.children} {household.children === 1 ? "child" : "children"}) across{" "}
+            {items.filter((i) => i.scalesWithHousehold && !i.isOneTime).length} scaling
+            staples.
+          </p>
 
           <div
             className="hoot-member-list"
@@ -545,6 +927,7 @@ export function SettingsView() {
           >
             {household.members.map((member) => {
               const isExpanded = expandedMemberId === member.id;
+              const isActiveMember = member.id === household.activeMemberId;
               return (
                 <div
                   key={member.id}
@@ -582,6 +965,14 @@ export function SettingsView() {
                       }}
                     />
                     <div className="hoot-member-row-actions">
+                      <button
+                        type="button"
+                        className={`hoot-btn-ghost${isActiveMember ? " is-active" : ""}`}
+                        aria-pressed={isActiveMember}
+                        onClick={() => setActiveMember(member.id)}
+                      >
+                        {isActiveMember ? "Active" : "Set active"}
+                      </button>
                       <select
                         aria-label={`Role for ${member.name}`}
                         className="hoot-select hoot-member-role-select"
@@ -740,6 +1131,140 @@ export function SettingsView() {
                           }}
                         />
                       </div>
+
+                      <div className="hoot-settings-grid">
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-tag-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Role tag
+                          </label>
+                          <input
+                            id={`member-tag-${member.id}`}
+                            type="text"
+                            className="hoot-input"
+                            placeholder="e.g. Pantry Lead"
+                            defaultValue={member.statusTag ?? ""}
+                            key={`${member.id}:tag:${member.statusTag ?? ""}`}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.currentTarget.blur();
+                              } else if (event.key === "Escape") {
+                                event.currentTarget.value = member.statusTag ?? "";
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(event) => {
+                              const trimmed = event.target.value.trim();
+                              if (trimmed !== (member.statusTag ?? "")) {
+                                updateMember(member.id, {
+                                  statusTag: trimmed || undefined,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-store-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Preferred store
+                          </label>
+                          <input
+                            id={`member-store-${member.id}`}
+                            type="text"
+                            className="hoot-input"
+                            placeholder="e.g. Trader Joe's"
+                            defaultValue={member.preferredStore ?? ""}
+                            key={`${member.id}:store:${member.preferredStore ?? ""}`}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.currentTarget.blur();
+                              } else if (event.key === "Escape") {
+                                event.currentTarget.value = member.preferredStore ?? "";
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(event) => {
+                              const trimmed = event.target.value.trim();
+                              if (trimmed !== (member.preferredStore ?? "")) {
+                                updateMember(member.id, {
+                                  preferredStore: trimmed || undefined,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="hoot-field">
+                          <label
+                            htmlFor={`member-view-${member.id}`}
+                            className="hoot-label"
+                          >
+                            Default start view
+                          </label>
+                          <select
+                            id={`member-view-${member.id}`}
+                            className="hoot-select"
+                            value={member.defaultView ?? "today"}
+                            onChange={(event) =>
+                              updateMember(member.id, {
+                                defaultView: event.target.value as MemberDefaultView,
+                              })
+                            }
+                          >
+                            <option value="today">Today</option>
+                            <option value="shop">Shop</option>
+                            <option value="catalog">Catalog</option>
+                            <option value="planning">Planning</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="hoot-field">
+                        <span className="hoot-label">
+                          Personal allergen flags for {member.name}
+                        </span>
+                        <div
+                          className="hoot-chip-row"
+                          role="group"
+                          aria-label={`Personal allergens for ${member.name}`}
+                        >
+                          {COMMON_ALLERGENS.map((allergen) => {
+                            const memberAllergens = member.allergens ?? [];
+                            const active = memberAllergens.some(
+                              (entry) =>
+                                normalizeAllergenKey(entry) ===
+                                normalizeAllergenKey(allergen)
+                            );
+                            return (
+                              <button
+                                key={allergen}
+                                type="button"
+                                className={`hoot-preset-chip${
+                                  active ? " is-active" : ""
+                                }`}
+                                aria-pressed={active}
+                                onClick={() => {
+                                  const next = active
+                                    ? memberAllergens.filter(
+                                        (entry) =>
+                                          normalizeAllergenKey(entry) !==
+                                          normalizeAllergenKey(allergen)
+                                      )
+                                    : [...memberAllergens, allergen];
+                                  updateMember(member.id, { allergens: next });
+                                }}
+                              >
+                                <span>{allergen}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -788,6 +1313,7 @@ export function SettingsView() {
             </button>
           </form>
         </section>
+        )}
       </div>
     </section>
   );

@@ -28,7 +28,7 @@ Left navigation rail (`Today`, `Shop`, `Pantry`, `Planning`, `Settings`) on the 
   - **Rhythm & Prediction:** Horizontal rhythm interval track, predicted restock window and confidence band, household-adjusted burn rate, explicit prediction correction, per-purchase outlier flags, per-item cadence overrides, and editable purchase history.
   - **Product & Nutrition:** UPC/barcode metadata, brand, pack size/servings (feeding consumption math), **Nutri-Score / NOVA** grade badges, key macros/ingredients summary, and automatic household allergen/dietary conflict flags.
 - **Planning (Desktop-native):** Combines a read-only multi-week restock forecast (clustered by week/store cadence) with optional lightweight trip batching that stages named upcoming trips directly into `Shop`.
-- **Settings:** Multi-section view with clean inline controls for Household Profile, Prediction & Pattern Controls, Dietary & Allergen Rules, and Data Management.
+- **Settings:** Multi-section view with clean inline controls for Household Profile, Prediction & Pattern Controls, Dietary & Allergen Rules, Database & Sync, and Data Management.
 
 ## Progressive Disclosure: Simple vs. Advanced Mode
 
@@ -53,7 +53,15 @@ Prediction math lives behind a pure TypeScript `PredictionProvider` contract acc
 
 Items carry an optional `productProfile` (`barcode`, `brand`, `packSize`, and `nutrition` with `nutriScore`, `novaGroup`, `allergens`, `ingredientsSummary`, and per-serving nutritional fields). A typed `ProductLookupService` ships with realistic local Open Food Facts-shaped records for offline use and testing, ready to swap in live camera scanning and external API lookup without UI rewrites.
 
+The lookup catalog is API-first. `GET /api/products/{barcode}` reads the `Products` table in PostgreSQL, and on a miss it queries Open Food Facts and saves the result there (`source` is `seed` for the bundled samples and `open-food-facts` for saved live lookups). Rows with `HouseholdId = Guid.Empty` form the shared catalog that every household reads; a row with a household id is private to that household. Lookups and lists show private rows first, then shared rows. An edit saves a private copy, so one household's fix never changes the shared catalog, and it refreshes the `productProfile` copy only on that household's items. The Product & Nutrition tab of the Item Inspector edits a stored row (name, brand, pack size, Nutri-Score, NOVA, per-serving figures, allergens, ingredients) through `PUT /api/products/{barcode}`; saving also refreshes the `productProfile` copy on every live item in that household that uses that barcode, so allergen and nutrition data does not go stale. Editing needs the API, because the bundled sample catalog is read-only. `GET /api/products` returns the stored summaries for the barcode quick-pick chips. The app starts by seeding the bundled sample catalog, inserting only barcodes that are not already stored. A typed or scanned barcode must pass the GS1 check digit before the API asks Open Food Facts, so a mistyped digit never creates a catalog row; a row already stored in `Products` is served as it is. Every bundled sample barcode passes that rule. The bundled TypeScript sample catalog (`SAMPLE_PRODUCT_CATALOG`) stays as the offline fallback when the API is unreachable or `window.HOOT_OFFLINE` is set.
+
+## Persistence & Sync
+
+- **API-first:** A normal open reads and writes the active household through the ASP.NET Core API at `http://127.0.0.1:5002` by default (`GET /api/state`, `PUT /api/state`). Every request carries `X-Household-Id`, and the API writes PostgreSQL in one transaction.
+- **Offline fallback:** `localStorage` keeps a versioned copy of the state. If the API is down, the app opens from that copy and still accepts edits. When the API returns, the next change pushes the local state.
+- **Visible status:** Settings shows the API URL, a Sync now button, and `Synced` / `Offline (local)`. The URL can be overridden with `window.HOOT_API_BASE` or in the Settings field.
+
 ## Out of Scope for Current Phase
 
-- Live ASP.NET Core `backend/` API integration, PostgreSQL persistence, and multi-user authentication (frontend uses a clean local storage adapter; `backend/` remains untouched).
+- Multi-user authentication and hosted deployment.
 - Server-hosted ML training pipelines, live camera hardware barcode scanning, live external nutrition scraping, and daily calorie/meal-diary tracking.

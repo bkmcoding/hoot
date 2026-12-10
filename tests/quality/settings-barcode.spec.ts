@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("Barcode lookup and Settings rules", () => {
   test("barcode lookup on existing Catalog item offers Quick-log and Open/Add without duplicating", async ({
@@ -118,7 +118,8 @@ test.describe("Barcode lookup and Settings rules", () => {
       .getByLabel("Confidence strictness")
       .selectOption("strict");
 
-    // Toggle Dairy allergen flag and confirm live conflict summary + badge on Today
+    // Switch to Dietary & Allergens tab, toggle Dairy allergen flag and confirm live conflict summary + badge on Today
+    await page.getByRole("tab", { name: "Dietary & Allergens" }).click();
     const conflictSummary = page.getByTestId("settings-allergen-conflicts");
     await expect(conflictSummary).toContainText("2 tracked items flagged");
 
@@ -126,7 +127,8 @@ test.describe("Barcode lookup and Settings rules", () => {
     await expect(conflictSummary).toContainText("4 tracked items flagged");
     await expect(conflictSummary).toContainText("Whole Milk");
 
-    // Add and remove a household member while still on Settings
+    // Switch to Household & Profiles tab and add/remove a household member
+    await page.getByRole("tab", { name: "Household & Profiles" }).click();
     await page.getByLabel("New member name").fill("Jordan");
     await page.getByRole("button", { name: "Add member" }).click();
     const removeJordanBtn = page.getByRole("button", { name: "Remove Jordan" });
@@ -134,7 +136,7 @@ test.describe("Barcode lookup and Settings rules", () => {
     await removeJordanBtn.click();
     await expect(removeJordanBtn).toBeHidden();
 
-    // Verify Household & user profiles sits in bottom-right of desktop Settings and persists profile options
+    // Verify bottom-left Profile dock switches profiles and Household & Profiles tab renders cleanly
     const viewport = page.viewportSize();
     if (viewport && viewport.width >= 1024) {
       const dock = page.getByTestId("rail-account-dock");
@@ -154,25 +156,12 @@ test.describe("Barcode lookup and Settings rules", () => {
       await popover.getByRole("button", { name: /Maya/ }).click();
       await expect(dock.getByTestId("profile-menu-trigger")).toContainText("Maya");
 
-      const bounds = await page.evaluate(() => {
-        const sections = Array.from(
-          document.querySelectorAll(".hoot-settings-sections > section")
-        );
-        return sections.map((s) => {
-          const rect = s.getBoundingClientRect();
-          const title = s.querySelector("h2")?.textContent?.trim() ?? "";
-          return { title, left: rect.left, top: rect.top };
-        });
-      });
-      expect(bounds.map((b) => b.title)).toEqual([
-        "Prediction & restock window",
-        "Dietary & allergen flags",
-        "Data management",
-        "Household & user profiles",
-      ]);
-      // Bottom-right quadrant has higher left than column-1 and higher top than row-1
-      expect(bounds[3].left).toBeGreaterThan(bounds[2].left);
-      expect(bounds[3].top).toBeGreaterThan(bounds[1].top);
+      const sectionTitles = await page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll(".hoot-settings-sections > section h2")
+        ).map((h) => h.textContent?.trim() ?? "")
+      );
+      expect(sectionTitles).toEqual(["Household & user profiles"]);
     }
 
     await page.getByRole("button", { name: "Edit profile for Alex" }).click();
@@ -197,8 +186,15 @@ test.describe("Barcode lookup and Settings rules", () => {
       page.getByTestId("settings-member-member-alex").locator("img").first()
     ).toBeVisible();
 
+    // Verify URL updates across views and Settings tabs, and Back/Forward navigation works
+    await expect(page).toHaveURL(/\/settings\/profiles$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings\/dietary$/);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/settings\/profiles$/);
+
     await page.reload();
-    await page.getByRole("button", { name: /^Settings$/ }).click();
+    await expect(page).toHaveURL(/\/settings\/profiles$/);
     await page.getByRole("button", { name: "Edit profile for Alex" }).click();
     await expect(
       page.getByTestId("member-profile-panel-member-alex").getByLabel("Profile note for Alex")

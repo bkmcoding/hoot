@@ -89,6 +89,7 @@ export function AppShell({ children }: AppShellProps) {
     inCartSession,
     activeRoute,
     setActiveRoute,
+    setSettingsTab,
     setSelectedItemId,
     setActiveMember,
     openAddDialog,
@@ -190,9 +191,13 @@ export function AppShell({ children }: AppShellProps) {
             </span>
             <span className="hoot-profile-popover-role">
               {activeMember
-                ? activeMember.role === "child"
-                  ? "Child profile"
-                  : "Adult profile"
+                ? [
+                    activeMember.statusTag ||
+                      (activeMember.role === "child" ? "Child profile" : "Adult profile"),
+                    activeMember.preferredStore,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
                 : "Shared household"}
             </span>
             {activeMember?.dietaryNote && (
@@ -239,7 +244,10 @@ export function AppShell({ children }: AppShellProps) {
           <button
             type="button"
             className="hoot-btn-outline hoot-profile-manage-btn"
-            onClick={() => navigateTo("settings")}
+            onClick={() => {
+              setSettingsTab("profiles");
+              navigateTo("settings");
+            }}
           >
             Manage profiles
           </button>
@@ -351,9 +359,8 @@ export function AppShell({ children }: AppShellProps) {
                 </span>
                 <span className="hoot-account-sub">
                   {activeMember
-                    ? activeMember.role === "child"
-                      ? "Child"
-                      : "Adult"
+                    ? activeMember.statusTag ||
+                      (activeMember.role === "child" ? "Child" : "Adult")
                     : "Shared"}
                 </span>
               </span>

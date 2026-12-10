@@ -1,6 +1,6 @@
 # Hoot — Agent Guide
 
-Hoot is a predictive household inventory app rebuilt around a React + TypeScript + Vite frontend (`frontend/`) with a clean local storage and prediction architecture, paired with an untouched ASP.NET Core scaffold (`backend/`, `backend.tests/`).
+Hoot is a predictive household inventory app built with a React + TypeScript + Vite frontend (`frontend/`) and an ASP.NET Core API (`backend/`) that stores state in PostgreSQL. The prediction and product lookup services stay pure; the API is the primary store and `localStorage` is the offline fallback.
 
 ## Authoritative Documentation
 
@@ -22,7 +22,7 @@ Read these three files before making changes:
 
 ## Commands
 
-- `npm run dev` — start the Vite development server for `frontend/`.
+- `npm run dev` — start the .NET API on `http://127.0.0.1:5002`, wait for it, then start the Vite development server for `frontend/`. If Vite is already running for this project, it reuses that server and prints its URL.
 - `npm run build` — build production bundle into `frontend/dist/`.
 - `npm run lint:design` — verify Warm Ledger token discipline and CSS rules.
 - `npm test` — full verification gate (design token lint, unit tests, production build, and Playwright accessibility/overflow/flow suite).
@@ -31,7 +31,7 @@ Read these three files before making changes:
 
 - **Prediction (`PredictionProvider`):** Pure TypeScript module (`frontend/src/domain/prediction.ts`) decoupled from UI and storage so a backend ML model can replace it without view changes.
 - **Product & Nutrition (`ProductLookupService`):** Typed lookup service (`frontend/src/domain/productLookup.ts`) backed by local sample records, ready for live camera scanning and Open Food Facts API integration.
-- **Persistence:** `localStorage` adapter (`frontend/src/state/storage.ts`) with explicit schema versioning; keep `backend/` untouched during frontend-only work.
+- **Persistence:** API-first sync (`frontend/src/state/syncClient.ts`) to `http://127.0.0.1:5002` by default, with a versioned `localStorage` adapter (`frontend/src/state/storage.ts`) as the offline fallback. A page can set `window.HOOT_OFFLINE = true` to stay local; browser tests use this.
 
 ## Change Control & Git Rules
 

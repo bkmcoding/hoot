@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("Shop workflow end-to-end", () => {
   test("staged check-off and edits survive reload, skip/unskip works, and Finish trip renders receipt without rating prompts", async ({
@@ -55,9 +55,7 @@ test.describe("Shop workflow end-to-end", () => {
     await expect(page.getByTestId("shop-row-item-sourdough-loaf")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText(/1 staged in cart/)).toBeVisible();
-
-    await page.getByRole("button", { name: "Start shop run" }).click();
+    await expect(page).toHaveURL(/\/shop$/);
     await expect(page.getByRole("heading", { level: 1, name: "Shop" })).toBeVisible();
 
     const reloadedMilkCheckbox = page.getByRole("checkbox", {

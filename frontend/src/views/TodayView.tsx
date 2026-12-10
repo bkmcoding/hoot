@@ -236,7 +236,22 @@ export function TodayView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showWatchUpfront, setShowWatchUpfront] = useState(false);
   const [onTrackExpanded, setOnTrackExpanded] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
   const isAddDialogOpen = Boolean(addDialogPrefill);
+
+  const activeMember = useMemo(
+    () =>
+      household.members.find((m) => m.id === household.activeMemberId) ??
+      household.members[0] ??
+      null,
+    [household.activeMemberId, household.members]
+  );
+
+  const effectiveAllergens = useMemo(() => {
+    const memberAllergens = activeMember?.allergens ?? [];
+    if (memberAllergens.length === 0) return household.restrictedAllergens;
+    return Array.from(new Set([...household.restrictedAllergens, ...memberAllergens]));
+  }, [household.restrictedAllergens, activeMember?.allergens]);
 
   const refYear = referenceDate.getFullYear();
   const trimmedQuery = searchQuery.trim();
@@ -253,6 +268,9 @@ export function TodayView() {
     for (const item of items) {
       if (item.isPaused) continue;
       if (item.isOneTime && (item.completed || item.purchases.length > 0)) continue;
+      if (onlyMine && activeMember && item.assignedToMemberId !== activeMember.id) {
+        continue;
+      }
       if (!matchesSearch(item, trimmedQuery)) continue;
 
       const pred = predictionsById[item.id];
@@ -261,7 +279,7 @@ export function TodayView() {
       const entry: StreamEntry = {
         item,
         pred,
-        conflicts: getAllergenConflicts(item, household.restrictedAllergens),
+        conflicts: getAllergenConflicts(item, effectiveAllergens),
       };
 
       if (pred.zone === "overdue") groups.overdue.push(entry);
@@ -276,7 +294,7 @@ export function TodayView() {
     groups.steady.sort(compareEntries);
 
     return groups;
-  }, [items, predictionsById, household.restrictedAllergens, trimmedQuery]);
+  }, [items, predictionsById, effectiveAllergens, trimmedQuery, onlyMine, activeMember]);
 
   const stagedCount = useMemo(
     () => Object.values(inCartSession.entries).filter((entry) => entry.checked).length,
@@ -411,6 +429,17 @@ export function TodayView() {
             onChange={(event) => setSearchQuery(event.target.value)}
           />
         </div>
+
+        {activeMember && (
+          <button
+            type="button"
+            className="hoot-btn-ghost"
+            aria-pressed={onlyMine}
+            onClick={() => setOnlyMine((prev) => !prev)}
+          >
+            {onlyMine ? `Assigned to ${activeMember.name}` : "My items"}
+          </button>
+        )}
 
         {watch.length > 0 && !isSearching && (
           <button

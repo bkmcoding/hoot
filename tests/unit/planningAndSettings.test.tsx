@@ -126,6 +126,9 @@ describe("PlanningView & SettingsView", () => {
     );
     expect(initialCycle).toBeGreaterThan(0);
 
+    // Switch to Household & Profiles tab to add/edit members
+    fireEvent.click(screen.getByRole("tab", { name: /household & profiles/i }));
+
     // Add two adult members (Alex, Sam already seeded -> 2 to 4) -> Wild Frozen Blueberries cycleDays shrinks live
     const memberNameInput = screen.getByLabelText(/new member name/i) as HTMLInputElement;
     const memberRoleSelect = screen.getByLabelText(/new member role/i) as HTMLSelectElement;
@@ -154,7 +157,8 @@ describe("PlanningView & SettingsView", () => {
     fireEvent.click(screen.getByRole("button", { name: /remove taylor/i }));
     expect(screen.getByTestId("harness-adults").textContent).toBe("2");
 
-    // Toggle Dairy allergen flag -> live conflict count updates and TodayView shows allergen badge on Whole Milk
+    // Switch to Dietary & Allergens tab and toggle Dairy allergen flag -> live conflict count updates and TodayView shows allergen badge on Whole Milk
+    fireEvent.click(screen.getByRole("tab", { name: /dietary & allergens/i }));
     const dairyCheckbox = screen.getByRole("checkbox", { name: /^dairy$/i });
     expect(dairyCheckbox).not.toBeChecked();
     fireEvent.click(dairyCheckbox);
@@ -243,18 +247,30 @@ describe("PlanningView & SettingsView", () => {
     expect(screen.getByTestId("harness-batch-count").textContent).toBe("0");
   });
 
-  it("organizes Settings into 2x2 quadrants with Household & user profiles in bottom-right and supports per-user profile customization", async () => {
+  it("organizes Settings into Application, Dietary & Allergens, and Household & Profiles tabs and supports per-user profile customization", async () => {
     const { container } = renderWithRoute("settings");
 
-    const sectionHeadings = Array.from(
+    const appHeadings = Array.from(
       container.querySelectorAll(".hoot-settings-sections > section h2")
     ).map((h) => h.textContent?.trim());
-    expect(sectionHeadings).toEqual([
+    expect(appHeadings).toEqual([
       "Prediction & restock window",
-      "Dietary & allergen flags",
       "Data management",
-      "Household & user profiles",
+      "Store aisle order",
+      "Database & sync",
     ]);
+
+    fireEvent.click(screen.getByRole("tab", { name: /dietary & allergens/i }));
+    const dietaryHeadings = Array.from(
+      container.querySelectorAll(".hoot-settings-sections > section h2")
+    ).map((h) => h.textContent?.trim());
+    expect(dietaryHeadings).toEqual(["Dietary & allergen flags"]);
+
+    fireEvent.click(screen.getByRole("tab", { name: /household & profiles/i }));
+    const profileHeadings = Array.from(
+      container.querySelectorAll(".hoot-settings-sections > section h2")
+    ).map((h) => h.textContent?.trim());
+    expect(profileHeadings).toEqual(["Household & user profiles"]);
 
     const profileBtn = screen.getByRole("button", {
       name: /edit profile for alex/i,
