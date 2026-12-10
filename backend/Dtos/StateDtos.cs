@@ -81,7 +81,8 @@ public record HootStateDto(
     string LastUpdated,
     StateHouseholdConfigDto Household,
     List<StateItemDto> Items,
-    List<StateTripBatchDto> TripBatches
+    List<StateTripBatchDto> TripBatches,
+    int Revision = 0
 );
 
 public record HouseholdSummaryDto(

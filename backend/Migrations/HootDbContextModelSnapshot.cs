@@ -72,6 +72,10 @@ namespace HootApi.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.Property<bool>("SeasonalityEnabled")
                         .HasColumnType("boolean");
 

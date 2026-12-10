@@ -31,6 +31,7 @@ public class HootDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
             entity.Property(e => e.ConfidenceStrictness).HasMaxLength(20);
+            entity.Property(e => e.Revision).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<HouseholdMember>(entity =>

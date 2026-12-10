@@ -20,6 +20,7 @@ public class Household
     public List<string> AisleOrder { get; set; } = new();
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Revision { get; set; }
 
     public List<HouseholdMember> Members { get; set; } = new();
 }
