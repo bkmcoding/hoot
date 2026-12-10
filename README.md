@@ -6,11 +6,11 @@ Hoot is a standalone front-end demo for a predictive household inventory tracker
 ### Run the demo
 
 ```bash
-cd frontend
-python -m http.server 8000
+npm install
+npm run dev
 ```
 
-Open `http://127.0.0.1:8000` in a browser.
+The command starts the .NET API on `http://127.0.0.1:5002`, waits for it, then starts Vite. If a Vite server for this project is already running, it reuses that server and prints its URL. Open the Vite URL, usually `http://localhost:5173`. The app reads PostgreSQL through the API. If the API is down, it uses the local copy.
 
 ### Current demo
 

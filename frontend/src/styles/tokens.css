@@ -1,0 +1,74 @@
+:root {
+  /* Surfaces */
+  --bg-canvas: #f5efe3;
+  --bg-paper: #fffaf1;
+  --bg-quiet: #f9f5ea;
+  --bg-tinted: #ece4d5;
+
+  /* Borders */
+  --border-hairline: #e2d8c6;
+  --border-strong: #cbbda5;
+  --border-control: #9a8b72;
+
+  /* Ink */
+  --ink-primary: #232019;
+  --ink-soft: #5f5749;
+  --ink-faint: #6a6152;
+  --ink-night: #1a2b33;
+  --ink-on-accent: #fffaf1;
+  --amber-dot: #d49b4c;
+
+  /* Focus (WCAG 2.1 AA >= 3:1 against canvas & paper) */
+  --focus: #7c4a22;
+
+  /* Sage Accent Ladder */
+  --sage-pale: #e7eedd;
+  --sage: #4e6247;
+  --sage-hover: #42553c;
+  --sage-active: #374731;
+
+  /* Semantic Urgency (Dual-Coded) */
+  --urgency-overdue-ink: #9a3420;
+  --urgency-overdue-bg: #f8e6de;
+  --urgency-overdue-rail: #b8492f;
+  --urgency-overdue-hatch: #d26a50;
+  --urgency-soon-ink: #8a5208;
+  --urgency-soon-bg: #f8ead0;
+  --urgency-soon-rail: #c98a2e;
+  --urgency-soon-glow: #dfb063;
+  --urgency-watch-ink: #3d5a73;
+  --urgency-watch-bg: #e6ecee;
+  --urgency-watch-rail: #5f7d94;
+  --urgency-watch-glow: #88a4b9;
+  --urgency-steady-ink: #46603f;
+  --urgency-steady-bg: #e7eedd;
+  --urgency-steady-rail: #6b8562;
+  --urgency-steady-glow: #8fa986;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Strict 3-Step Radius Scale */
+  --radius-panel: 8px;
+  --radius-control: 6px;
+  --radius-tag: 4px;
+
+  /* Floating Layer Depth (dialogs & popovers only) */
+  --overlay-backdrop: rgba(35, 32, 25, 0.42);
+  --shadow-popover: 0 8px 24px rgba(35, 32, 25, 0.1);
+  --shadow-dialog: 0 20px 48px rgba(35, 32, 25, 0.16);
+
+  /* Spacing & Layout */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --touch-target: 44px;
+  --rail-width: 224px;
+  --mobile-header-height: 56px;
+  --mobile-tab-height: 62px;
+  --work-max-width: 1200px;
+}

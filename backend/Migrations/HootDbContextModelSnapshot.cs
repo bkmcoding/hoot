@@ -18,10 +18,126 @@ namespace HootApi.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("HootApi.Models.Household", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActiveMemberId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Adults")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("AdvancedMode")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<List<string>>("AisleOrder")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("Children")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ConfidenceStrictness")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<List<string>>("DietaryPreferences")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("LeadTimeBufferDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<double>("RecencyWeight")
+                        .HasColumnType("double precision");
+
+                    b.PrimitiveCollection<List<string>>("RestrictedAllergens")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("SeasonalityEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Households");
+                });
+
+            modelBuilder.Entity("HootApi.Models.HouseholdMember", b =>
+                {
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<List<string>>("Allergens")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("AvatarPreset")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("AvatarUrl")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DefaultView")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DietaryNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("PreferredStore")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StatusTag")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("HouseholdId", "Id");
+
+                    b.ToTable("HouseholdMembers");
+                });
 
             modelBuilder.Entity("HootApi.Models.HouseholdPreference", b =>
                 {
@@ -63,6 +179,15 @@ namespace HootApi.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("Aisle")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AssignedToMemberId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("BaselineDays")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -74,19 +199,48 @@ namespace HootApi.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CustomCycleDays")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsOneTime")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("LastPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PreferredStore")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProductProfileJson")
+                        .HasColumnType("text");
+
                     b.Property<int>("ReorderThresholdDays")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ScalesWithHousehold")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SnoozedUntil")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("StandardPackUnits")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<string>("Unit")
                         .IsRequired()
@@ -101,6 +255,55 @@ namespace HootApi.Migrations
                     b.HasIndex("HouseholdId", "Name");
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("HootApi.Models.ProductCatalogEntry", b =>
+                {
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Barcode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("ProfileJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("SuggestionJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("HouseholdId", "Barcode");
+
+                    b.HasIndex("Name");
+
+                    b.ToTable("Products");
                 });
 
             modelBuilder.Entity("HootApi.Models.Purchase", b =>
@@ -133,8 +336,17 @@ namespace HootApi.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsOutlier")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ItemId")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("LoggedByMemberId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
                         .HasColumnType("text");
 
                     b.Property<decimal>("Price")
@@ -144,6 +356,12 @@ namespace HootApi.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Store")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -172,9 +390,16 @@ namespace HootApi.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.PrimitiveCollection<List<string>>("SelectedItemIds")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<string>("Store")
+                        .HasColumnType("text");
 
                     b.Property<DateOnly>("TargetDate")
                         .HasColumnType("date");
@@ -189,6 +414,17 @@ namespace HootApi.Migrations
                     b.ToTable("Plans");
                 });
 
+            modelBuilder.Entity("HootApi.Models.HouseholdMember", b =>
+                {
+                    b.HasOne("HootApi.Models.Household", "Household")
+                        .WithMany("Members")
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Household");
+                });
+
             modelBuilder.Entity("HootApi.Models.Purchase", b =>
                 {
                     b.HasOne("HootApi.Models.Item", "Item")
@@ -198,6 +434,11 @@ namespace HootApi.Migrations
                         .IsRequired();
 
                     b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("HootApi.Models.Household", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("HootApi.Models.Item", b =>

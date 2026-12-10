@@ -1,22 +1,38 @@
 {
   "name": "hoot",
+  "version": "2.0.0-m1",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run lint:design && npm run test:demo-data && npm run test:prediction && npm run test:store-run && npm run test:dated-run && npm run test:quality",
-    "test:quality": "playwright test",
-    "test:demo-data": "node --test tests/demo-data.test.mjs",
-    "test:prediction": "node --test tests/prediction.test.mjs",
-    "test:store-run": "node --test tests/store-run.test.mjs",
-    "test:dated-run": "node --test tests/dated-run.test.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "vite build --config frontend/vite.config.ts",
+    "preview": "node tools/serve-frontend.mjs",
     "lint:design": "node tools/design-token-lint.mjs",
+    "test:unit": "vitest run",
+    "test:quality": "playwright test",
+    "test": "npm run lint:design && npm run test:unit && npm run build && npm run test:quality",
     "audit:lighthouse": "node tools/lighthouse-audit.mjs",
-    "audit:all": "npm run lint:design && npm run test:demo-data && npm run test:prediction && npm run test:quality && npm run audit:lighthouse"
+    "audit:all": "npm run lint:design && npm run test:unit && npm run build && npm run test:quality && npm run audit:lighthouse"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "@playwright/test": "^1.64.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
     "chrome-launcher": "^1.2.2",
-    "lighthouse": "^13.5.0"
+    "jsdom": "^31.0.1",
+    "lighthouse": "^13.5.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@zxing/browser": "^0.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

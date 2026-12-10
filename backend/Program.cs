@@ -23,6 +23,12 @@ builder.Services.AddCors(options =>
 
 // Register application services
 builder.Services.AddScoped<DemoSeedService>();
+builder.Services.AddScoped<ProductCatalogSeedService>();
+builder.Services.AddHttpClient("OpenFoodFacts", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("HootInventory/2.0 (household-inventory)");
+});
 
 // Register EF Core DbContext with provider selection (PostgreSQL for live, InMemory for tests)
 builder.Services.AddDbContext<HootDbContext>(options =>
@@ -75,6 +81,10 @@ using (var scope = app.Services.CreateScope())
     {
         await db.Database.MigrateAsync();
     }
+
+    // Seed the bundled barcode catalog once, so lookups survive a restart while offline.
+    var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalogSeedService>();
+    await catalog.SeedAsync();
 }
 
 app.Run();
