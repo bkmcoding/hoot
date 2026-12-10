@@ -9,6 +9,7 @@
     "preview": "node tools/serve-frontend.mjs",
     "lint:design": "node tools/design-token-lint.mjs",
     "test:unit": "vitest run",
+    "test:api": "vitest run --config vitest.api.config.ts",
     "test:quality": "playwright test",
     "test": "npm run lint:design && npm run test:unit && npm run build && npm run test:quality",
     "audit:lighthouse": "node tools/lighthouse-audit.mjs",
