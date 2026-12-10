@@ -11,6 +11,11 @@ public class Purchase
     public DateOnly Date { get; set; }
     public decimal Quantity { get; set; } = 1;
     public decimal Price { get; set; } = 0;
+    public string? Unit { get; set; }
+    public string? Store { get; set; }
+    public bool IsOutlier { get; set; } = false;
+    public string? Note { get; set; }
+    public string? LoggedByMemberId { get; set; }
 
     // Early restock adjustment ("Still had some")
     public bool EarlyRestock { get; set; } = false;
