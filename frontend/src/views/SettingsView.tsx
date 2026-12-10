@@ -61,6 +61,14 @@ function normalizeAllergenKey(value: string): string {
   return value.trim().toLowerCase();
 }
 
+function syncStatusLabel(status: string): string {
+  if (status === "synced") return "Synced";
+  if (status === "syncing") return "Syncing…";
+  if (status === "offline") return "Offline (local)";
+  if (status === "conflict") return "Conflict";
+  return "Local";
+}
+
 export function SettingsView() {
   const {
     state,
@@ -76,6 +84,7 @@ export function SettingsView() {
     syncStatus,
     lastSyncedAt,
     syncNow,
+    resolveSyncConflict,
     activeHouseholdId,
     households,
     switchHousehold,
@@ -754,13 +763,7 @@ export function SettingsView() {
               Database &amp; sync
             </h2>
             <span className="hoot-group-count tabular-nums">
-              {syncStatus === "synced"
-                ? "Synced"
-                : syncStatus === "syncing"
-                  ? "Syncing…"
-                  : syncStatus === "offline"
-                    ? "Offline (local)"
-                    : "Local"}
+              {syncStatusLabel(syncStatus)}
             </span>
           </div>
           <div className="hoot-field">
@@ -793,6 +796,31 @@ export function SettingsView() {
               ? `Last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}.`
               : "Changes save to local storage immediately and sync when the backend is reachable."}
           </p>
+          {syncStatus === "conflict" && (
+            <div className="hoot-settings-note" role="status">
+              <p>
+                This household changed on another device. Your local edits
+                conflict with the newer copy.
+              </p>
+              <div className="hoot-inline-input-row">
+                <button
+                  type="button"
+                  className="hoot-btn-outline"
+                  onClick={() => void resolveSyncConflict("server")}
+                >
+                  Use server copy
+                </button>
+                <button
+                  type="button"
+                  className="hoot-btn-outline"
+                  onClick={() => void resolveSyncConflict("local")}
+                >
+                  Keep this device
+                </button>
+              </div>
+              <p>Keep this device replaces the server copy.</p>
+            </div>
+          )}
         </section>
         )}
 
@@ -808,13 +836,7 @@ export function SettingsView() {
             <span className="hoot-group-count tabular-nums">
               {household.members.length}{" "}
               {household.members.length === 1 ? "member" : "members"} ·{" "}
-              {syncStatus === "synced"
-                ? "Synced"
-                : syncStatus === "syncing"
-                  ? "Syncing…"
-                  : syncStatus === "offline"
-                    ? "Offline (local)"
-                    : "Local"}
+              {syncStatusLabel(syncStatus)}
             </span>
           </div>
 
