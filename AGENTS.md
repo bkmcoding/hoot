@@ -16,13 +16,15 @@ Read these three files before making changes:
 
 - `frontend/` — React + TypeScript + Vite application (`src/domain/`, `src/state/`, `src/components/`, `src/views/`, `src/styles/`, `public/`).
 - `tests/` — Vitest unit tests (`tests/unit/`) and Playwright + `@axe-core/playwright` browser quality tests (`tests/quality/`).
-- `tools/` — Build/serving and verification utilities (`tools/design-token-lint.mjs`, `tools/serve-frontend.mjs`).
+- `tools/` — Build/serving and verification utilities (`tools/design-token-lint.mjs`, `tools/serve-frontend.mjs`, `tools/backend.mjs`, `tools/demo.mjs`).
 - `backend/`, `backend.tests/` — ASP.NET Core API and test projects. Leave untouched unless explicitly tasked with backend wiring.
 - `docs/archive/` — Off-limits coursework archive. Do not read or reference.
 
 ## Commands
 
-- `npm run dev` — start the .NET API on `http://127.0.0.1:5002`, wait for it, then start the Vite development server for `frontend/`. If Vite is already running for this project, it reuses that server and prints its URL.
+- `npm run dev` — start the .NET API on `http://127.0.0.1:5002`, wait for it, then start the Vite development server for `frontend/`. If Vite is already running for this project, it reuses that server and prints its URL. It reuses an API started by `npm run backend:start`.
+- `npm run demo` — start PostgreSQL, the API, and Vite; stop what it started on exit.
+- `npm run backend:start` / `backend:stop` / `backend:restart` / `backend:status` / `backend:logs` — manage PostgreSQL and the API for demos. `backend:stop -- --keep-db` leaves PostgreSQL running.
 - `npm run build` — build production bundle into `frontend/dist/`.
 - `npm run lint:design` — verify Warm Ledger token discipline and CSS rules.
 - `npm test` — full verification gate (design token lint, unit tests, production build, and Playwright accessibility/overflow/flow suite).

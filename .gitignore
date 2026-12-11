@@ -10,6 +10,15 @@ node_modules/
 frontend/dist/
 
 # Docs
+# LaTeX build output
+docs/*.log
+docs/*.out
+docs/*.pdf
+docs/final-report.*
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
 docs/archive/*.aux
 docs/archive/*.log
 docs/archive/*.out
@@ -17,6 +26,16 @@ docs/archive/*.nav
 docs/archive/*.snm
 docs/archive/*.toc
 docs/archive/*.synctex.gz
+
+# Local demo output
+# The video, captions, handout, and stills are rebuilt from the runbook.
+demo/*.mp4
+demo/*.webm
+demo/*.srt
+demo/qa/
+demo/hoot-demo-handout.*
+demo/db-demo.json
+demo/evidence/*.env
 
 # Local generated artifacts (QA, screenshots, test output)
 .quality/
