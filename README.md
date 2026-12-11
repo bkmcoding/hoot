@@ -1,16 +1,28 @@
 # hoot
 ## Hoot
 
-Hoot is a standalone front-end demo for a predictive household inventory tracker. It learns each item’s restock rhythm from purchase history and surfaces the next likely restock date.
+Hoot is a predictive household inventory tracker with a local demo mode. It learns each item’s restock rhythm from purchase history and surfaces the next likely restock date.
 
 ### Run the demo
 
 ```bash
 npm install
-npm run dev
+npm run demo
 ```
 
-The command starts the .NET API on `http://127.0.0.1:5002`, waits for it, then starts Vite. If a Vite server for this project is already running, it reuses that server and prints its URL. Open the Vite URL, usually `http://localhost:5173`. The app reads PostgreSQL through the API. If the API is down, it uses the local copy.
+The demo command starts the .NET API on `http://127.0.0.1:5002` and Vite. It uses PostgreSQL in Docker, or a local PostgreSQL already listening on port 5432. Press Ctrl+C to stop Vite and the backend this command started, plus any PostgreSQL container it started. An API or local PostgreSQL that was already running is left alone. Docker Desktop must be running if you need the container. Open the Vite URL, usually `http://localhost:5173`.
+
+For separate control:
+
+```bash
+npm run backend:start   # PostgreSQL and the API
+npm run dev             # Vite; reuses the managed API
+npm run backend:status
+npm run backend:logs
+npm run backend:stop    # stops the API and PostgreSQL
+```
+
+`npm run backend:stop -- --keep-db` stops only the API. `npm run backend:restart` restarts only the API. The backend tool only stops an API that it started, and it leaves a local PostgreSQL alone.
 
 ### Current demo
 
@@ -35,11 +47,18 @@ Switching replaces local data and clears the shopping-run session, so it asks fo
 
 The dashboard density control is independent of the sample. **Spacious** is the default; **Dense** keeps every row’s name, status, date, and actions but folds Steady items behind a labelled band that always states their count and that they are still tracked. The choice persists locally and is mirrored on `document.body.dataset.density`.
 
+### Live use
+
+The samples and **Reset demo data** are for local review only. A live build starts with an empty household. It must not create sample members or items, push a local sample to the API, or insert the bundled product catalog. All household data comes from PostgreSQL through the API. `localStorage` is only an offline cache, and barcode lookups use Open Food Facts.
+
+The current build is still the demo path.
+
 ### Quality and tooling
 
 ```bash
 npm install
 npm test                 # design tokens, sample invariants, prediction harness, and browser checks
+npm run test:api         # sync test against a live API (set HOOT_API_TEST_URL)
 npm run audit:lighthouse  # generate a local Lighthouse report in .quality/
 ```
 

@@ -60,6 +60,18 @@ The lookup catalog is API-first. `GET /api/products/{barcode}` reads the `Produc
 - **API-first:** A normal open reads and writes the active household through the ASP.NET Core API at `http://127.0.0.1:5002` by default (`GET /api/state`, `PUT /api/state`). Every request carries `X-Household-Id`, and the API writes PostgreSQL in one transaction.
 - **Offline fallback:** `localStorage` keeps a versioned copy of the state. If the API is down, the app opens from that copy and still accepts edits. When the API returns, the next change pushes the local state.
 - **Visible status:** Settings shows the API URL, a Sync now button, and `Synced` / `Offline (local)`. The URL can be overridden with `window.HOOT_API_BASE` or in the Settings field.
+- **Conflict guard:** Each household state carries a revision. A write names the revision it started from, so the API returns `409` with the current copy if a newer write landed first. The app merges changes to different items and settings. If both sides changed the same field, Settings shows **Use server copy** and **Keep this device**; the second replaces the server copy. When a conflict starts, a toast tells the user to open Settings and choose a copy to keep.
+
+## Demo and Live Data
+
+The sample households, the demo reset control, and the bundled product catalog are for local review only.
+
+- **Demo:** the first open loads the starter sample when no local state exists, and Settings can reset it. The API seeds the bundled product catalog for offline barcode picks.
+- **Live:** starts with an empty household. It must not create sample members or items, must not push a local sample to the API, and must not insert the bundled product catalog. All household data comes from PostgreSQL through the API.
+- **Local copy:** `localStorage` is only an offline cache of real server data. It is never a source of demo data in live use.
+- **Barcode lookup:** a live miss goes to Open Food Facts and is saved as a real product row.
+
+The current build is a demo and still takes the sample path. A live build must disable these demo paths. That needs a live flag and an empty first-run state.
 
 ## Out of Scope for Current Phase
 

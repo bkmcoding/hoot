@@ -155,4 +155,77 @@ public class StateAndMembersTests : IClassFixture<HootTestFactory>
         Assert.Single(roundTripped.Items[0].Purchases);
         Assert.Single(roundTripped.TripBatches);
     }
+
+    private static HootStateDto MinimalState(string name, int revision = 0) =>
+        new(
+            Version: 1,
+            LastUpdated: DateTimeOffset.UtcNow.ToString("O"),
+            Household: new StateHouseholdConfigDto(
+                Name: name,
+                Members: new List<StateMemberDto>(),
+                ActiveMemberId: null,
+                Adults: 1,
+                Children: 0,
+                LeadTimeBufferDays: 1,
+                RestrictedAllergens: new List<string>(),
+                AdvancedMode: false,
+                RecencyWeight: 0.7,
+                SeasonalityEnabled: false,
+                ConfidenceStrictness: "balanced",
+                AisleOrder: new List<string>(),
+                DietaryPreferences: new List<string>()
+            ),
+            Items: new List<StateItemDto>(),
+            TripBatches: new List<StateTripBatchDto>(),
+            Revision: revision
+        );
+
+    [Fact]
+    public async Task PutState_WithStaleRevision_ReturnsConflictAndKeepsStoredState()
+    {
+        var householdId = Guid.NewGuid();
+
+        using var firstReq = CreateRequest(HttpMethod.Put, "/api/state", householdId, MinimalState("First copy"));
+        var firstRes = await _client.SendAsync(firstReq);
+        Assert.Equal(HttpStatusCode.OK, firstRes.StatusCode);
+        var first = await firstRes.Content.ReadFromJsonAsync<HootStateDto>();
+        Assert.NotNull(first);
+        Assert.Equal(1, first.Revision);
+
+        using var staleReq = CreateRequest(HttpMethod.Put, "/api/state", householdId, MinimalState("Stale copy"));
+        var staleRes = await _client.SendAsync(staleReq);
+        Assert.Equal(HttpStatusCode.Conflict, staleRes.StatusCode);
+        var current = await staleRes.Content.ReadFromJsonAsync<HootStateDto>();
+        Assert.NotNull(current);
+        Assert.Equal("First copy", current.Household.Name);
+        Assert.Equal(1, current.Revision);
+
+        using var getReq = CreateRequest(HttpMethod.Get, "/api/state", householdId);
+        var getRes = await _client.SendAsync(getReq);
+        Assert.Equal(HttpStatusCode.OK, getRes.StatusCode);
+        var stored = await getRes.Content.ReadFromJsonAsync<HootStateDto>();
+        Assert.NotNull(stored);
+        Assert.Equal("First copy", stored.Household.Name);
+        Assert.Equal(1, stored.Revision);
+    }
+
+    [Fact]
+    public async Task PutState_WithCurrentRevision_IncrementsRevision()
+    {
+        var householdId = Guid.NewGuid();
+
+        using var firstReq = CreateRequest(HttpMethod.Put, "/api/state", householdId, MinimalState("First copy"));
+        var firstRes = await _client.SendAsync(firstReq);
+        Assert.Equal(HttpStatusCode.OK, firstRes.StatusCode);
+        var first = await firstRes.Content.ReadFromJsonAsync<HootStateDto>();
+        Assert.NotNull(first);
+
+        using var nextReq = CreateRequest(HttpMethod.Put, "/api/state", householdId, MinimalState("Second copy", first.Revision));
+        var nextRes = await _client.SendAsync(nextReq);
+        Assert.Equal(HttpStatusCode.OK, nextRes.StatusCode);
+        var next = await nextRes.Content.ReadFromJsonAsync<HootStateDto>();
+        Assert.NotNull(next);
+        Assert.Equal("Second copy", next.Household.Name);
+        Assert.Equal(2, next.Revision);
+    }
 }

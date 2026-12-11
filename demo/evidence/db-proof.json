@@ -1,0 +1,141 @@
+{
+  "generatedAt": "2026-12-10T21:13:45.985Z",
+  "apiBase": "http://127.0.0.1:5002",
+  "database": "hoot",
+  "container": "hoot-postgres",
+  "householdId": "0941c144-2207-4a1a-8cb8-38db759339c2",
+  "note": "Counts and rows are read from PostgreSQL with psql. Active rows exclude IsDeleted. The API state is the app's read model.",
+  "snapshots": {
+    "start": {
+      "items": 18,
+      "purchases": 52
+    },
+    "mid": {
+      "items": 19,
+      "purchases": 53
+    },
+    "end": {
+      "items": 18,
+      "purchases": 52
+    }
+  },
+  "physical": {
+    "items": 19,
+    "purchases": 53
+  },
+  "active": {
+    "items": 18,
+    "purchases": 52
+  },
+  "demoRecord": {
+    "id": "item-6ad026cd",
+    "name": "Cinnamon Oat Cereal",
+    "lastPrice": 5.49,
+    "purchases": [
+      {
+        "id": "pur-8f355353",
+        "date": "2026-11-24",
+        "quantity": 2,
+        "price": 9.98
+      }
+    ]
+  },
+  "fieldChanges": {
+    "added": {
+      "itemId": "item-6ad026cd",
+      "name": "Cinnamon Oat Cereal",
+      "purchaseId": "pur-8f355353",
+      "date": "2026-12-10",
+      "quantity": 1,
+      "price": 4.99
+    },
+    "corrected": [
+      {
+        "field": "date",
+        "from": "2026-12-10",
+        "to": "2026-11-24"
+      },
+      {
+        "field": "quantity",
+        "from": 1,
+        "to": 2
+      },
+      {
+        "field": "price",
+        "from": 4.99,
+        "to": 9.98
+      }
+    ],
+    "edited": [
+      {
+        "field": "lastPrice",
+        "from": 4.99,
+        "to": 5.49
+      }
+    ],
+    "removed": {
+      "itemId": "item-6ad026cd",
+      "name": "Cinnamon Oat Cereal",
+      "purchaseId": "pur-8f355353"
+    }
+  },
+  "reloadChecks": [
+    {
+      "before": "19/53",
+      "after": "19/53",
+      "sameCounts": true
+    },
+    {
+      "before": "18/52",
+      "after": "18/52",
+      "sameCounts": true
+    }
+  ],
+  "createdItemIds": [
+    "item-6ad026cd"
+  ],
+  "removedItemIds": [],
+  "endMatchesStartAfterDemoRowRemoved": true,
+  "differences": [],
+  "rows": {
+    "item": {
+      "id": "item-6ad026cd",
+      "name": "Cinnamon Oat Cereal",
+      "lastPrice": 5.49,
+      "isDeleted": true
+    },
+    "purchase": {
+      "id": "pur-8f355353",
+      "date": "2026-11-24",
+      "quantity": 2,
+      "price": 9.98,
+      "isDeleted": true
+    }
+  },
+  "rowsBefore": {
+    "item": {
+      "id": "item-6ad026cd",
+      "name": "Cinnamon Oat Cereal",
+      "lastPrice": 5.49,
+      "isDeleted": false
+    },
+    "purchase": {
+      "id": "pur-8f355353",
+      "date": "2026-11-24",
+      "quantity": 2,
+      "price": 9.98,
+      "isDeleted": false
+    }
+  },
+  "countsBefore": {
+    "rowsItems": 19,
+    "rowsPurchases": 53,
+    "activeItems": 19,
+    "activePurchases": 53
+  },
+  "sql": {
+    "counts": "SELECT count(*) FROM \"Items\" WHERE \"HouseholdId\" = '0941c144-2207-4a1a-8cb8-38db759339c2' AND NOT \"IsDeleted\";\nSELECT count(*) FROM \"Purchases\" WHERE \"HouseholdId\" = '0941c144-2207-4a1a-8cb8-38db759339c2' AND NOT \"IsDeleted\";",
+    "item": "SELECT \"Id\", \"Name\", \"LastPrice\", \"IsDeleted\"\nFROM \"Items\"\nWHERE \"HouseholdId\" = '0941c144-2207-4a1a-8cb8-38db759339c2'\n  AND \"Id\" = 'item-6ad026cd';",
+    "purchase": "SELECT \"Id\", \"Date\", \"Quantity\", \"Price\", \"IsDeleted\"\nFROM \"Purchases\"\nWHERE \"HouseholdId\" = '0941c144-2207-4a1a-8cb8-38db759339c2'\n  AND \"Id\" = 'pur-8f355353';"
+  }
+}

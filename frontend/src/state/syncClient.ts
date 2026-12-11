@@ -22,7 +22,7 @@ export function isLocalOnlyMode(): boolean {
   );
 }
 
-export type SyncStatus = "idle" | "syncing" | "synced" | "offline";
+export type SyncStatus = "idle" | "syncing" | "synced" | "offline" | "conflict";
 
 export interface HouseholdSummary {
   id: string;
@@ -163,6 +163,8 @@ function normalizeRemoteState(raw: unknown, fallbackHousehold: HouseholdConfig):
   return {
     version:
       typeof record.version === "number" ? record.version : HOOT_STATE_VERSION,
+    revision:
+      typeof record.revision === "number" ? record.revision : 0,
     lastUpdated:
       typeof record.lastUpdated === "string"
         ? record.lastUpdated
@@ -205,13 +207,19 @@ export async function fetchRemoteState(
   }
 }
 
+export type PushRemoteStateResult =
+  | { status: "ok"; state: HootState }
+  | { status: "conflict"; state: HootState }
+  | { status: "offline" };
+
 export async function pushRemoteState(
   householdId: string,
   state: HootState,
   householdName?: string
-): Promise<{ status: "ok" } | { status: "offline" }> {
+): Promise<PushRemoteStateResult> {
   const payload = {
     version: state.version ?? HOOT_STATE_VERSION,
+    revision: state.revision ?? 0,
     lastUpdated: state.lastUpdated ?? new Date().toISOString(),
     household: {
       name: state.household.name ?? householdName ?? "My Household",
@@ -243,8 +251,30 @@ export async function pushRemoteState(
     4000
   );
 
-  if (!res || !res.ok) return { status: "offline" };
-  return { status: "ok" };
+  if (!res) return { status: "offline" };
+
+  if (res.status === 409) {
+    try {
+      const json = await res.json();
+      const serverState = normalizeRemoteState(json, state.household);
+      if (serverState) return { status: "conflict", state: serverState };
+    } catch {
+      // A conflict without a state cannot be merged.
+    }
+    return { status: "offline" };
+  }
+
+  if (!res.ok) return { status: "offline" };
+
+  try {
+    const json = await res.json();
+    const serverState = normalizeRemoteState(json, state.household);
+    if (serverState) return { status: "ok", state: serverState };
+  } catch {
+    // Fall back to the pushed copy with the next revision.
+  }
+
+  return { status: "ok", state: { ...state, revision: (state.revision ?? 0) + 1 } };
 }
 
 export async function listRemoteHouseholds(): Promise<HouseholdSummary[] | null> {

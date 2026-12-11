@@ -46,6 +46,15 @@ import {
   sanitizeMembers,
   saveState,
 } from "./storage";
+import { mergeStates } from "./mergeState";
+import {
+  clearSyncPending,
+  hasPendingSync,
+  loadSyncBase,
+  markSyncPending,
+  saveSyncBase,
+  type SyncBase,
+} from "./syncStorage";
 import {
   createRemoteHousehold,
   fetchRemoteState,
@@ -163,6 +172,7 @@ export interface HootStoreValue {
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
   syncNow: () => Promise<void>;
+  resolveSyncConflict: (choice: "local" | "server") => Promise<void>;
   activeHouseholdId: string;
   households: HouseholdSummary[];
   switchHousehold: (householdId: string) => Promise<void>;
@@ -233,38 +243,123 @@ export function HootProvider({
   activeHouseholdIdRef.current = activeHouseholdId;
   const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncBaseRef = useRef<SyncBase | null>(null);
   // A normal open reads PostgreSQL through the API. Only an explicit offline
   // flag (used by the browser test suite) keeps the app on localStorage.
   const isRemoteSyncEnabled =
     initialState === undefined && !isLocalOnlyMode();
 
+  // The conflict status only shows in Settings, so announce a newly started
+  // conflict wherever the user is. A later sync attempt can announce again.
+  const previousSyncStatusRef = useRef<SyncStatus>("idle");
+  useEffect(() => {
+    if (
+      syncStatus === "conflict" &&
+      previousSyncStatusRef.current !== "conflict"
+    ) {
+      setToast({
+        id: makeId("toast"),
+        message:
+          "Sync conflict. Open Settings and choose a copy to keep.",
+        canUndo: false,
+      });
+    }
+    previousSyncStatusRef.current = syncStatus;
+  }, [syncStatus]);
+
+  const applyServerCopy = useCallback(
+    (remote: HootState, householdId: string) => {
+      const next: HootState = {
+        ...remote,
+        inCartSession: stateRef.current.inCartSession,
+      };
+      stateRef.current = next;
+      setState(next);
+      saveState(next);
+      saveSyncBase(householdId, next);
+      syncBaseRef.current = loadSyncBase(householdId);
+      clearSyncPending(householdId);
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
+    },
+    []
+  );
+
+  const pushStateWithGuard = useCallback(async (nextState: HootState) => {
+    const householdId = activeHouseholdIdRef.current;
+    setSyncStatus("syncing");
+
+    let result = await pushRemoteState(householdId, nextState);
+    let mergedAfterConflict = false;
+
+    if (result.status === "conflict") {
+      const merged = mergeStates(
+        syncBaseRef.current?.state ?? null,
+        nextState,
+        result.state
+      );
+
+      if (merged.conflicts.length === 0) {
+        mergedAfterConflict = true;
+        result = await pushRemoteState(householdId, merged.state);
+      } else {
+        markSyncPending(householdId);
+        setSyncStatus("conflict");
+        return;
+      }
+    }
+
+    if (result.status === "ok") {
+      if (mergedAfterConflict) {
+        // The server now holds the merged copy, including changes this device
+        // did not see. Adopt it so the next edit cannot delete them.
+        applyServerCopy(result.state, householdId);
+        const list = await listRemoteHouseholds();
+        if (list) setHouseholds(list);
+        return;
+      }
+
+      // Keep edits made while the request was in flight; only the revision and
+      // the confirmed base come from the server copy.
+      const next = { ...stateRef.current, revision: result.state.revision };
+      stateRef.current = next;
+      setState(next);
+      saveState(next);
+      saveSyncBase(householdId, result.state);
+      syncBaseRef.current = loadSyncBase(householdId);
+      clearSyncPending(householdId);
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
+      const list = await listRemoteHouseholds();
+      if (list) setHouseholds(list);
+      return;
+    }
+
+          markSyncPending(householdId);
+      setSyncStatus(result.status === "conflict" ? "conflict" : "offline");
+  }, [applyServerCopy]);
+
   const scheduleRemotePush = useCallback(
     (nextState: HootState) => {
       if (!isRemoteSyncEnabled) return;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(async () => {
-        setSyncStatus("syncing");
-        const result = await pushRemoteState(
-          activeHouseholdIdRef.current,
-          nextState
-        );
-        setSyncStatus(result.status === "ok" ? "synced" : "offline");
-        if (result.status === "ok") {
-          setLastSyncedAt(new Date().toISOString());
-          const list = await listRemoteHouseholds();
-          if (list) setHouseholds(list);
-        }
+      syncTimerRef.current = setTimeout(() => {
+        void pushStateWithGuard(nextState);
       }, 350);
     },
-    [isRemoteSyncEnabled]
+    [isRemoteSyncEnabled, pushStateWithGuard]
   );
 
   useEffect(() => {
     if (!isRemoteSyncEnabled) return;
     let cancelled = false;
-    (async () => {
+
+    const loadFromServer = async () => {
       setSyncStatus("syncing");
       const currentId = activeHouseholdIdRef.current;
+      const base = loadSyncBase(currentId);
+      syncBaseRef.current = base;
+      const pending = hasPendingSync(currentId);
       const remote = await fetchRemoteState(
         currentId,
         stateRef.current.household
@@ -272,20 +367,38 @@ export function HootProvider({
       if (cancelled) return;
 
       if (remote.status === "ok") {
-        const merged: HootState = {
-          ...remote.state,
-          inCartSession: stateRef.current.inCartSession,
-        };
-        stateRef.current = merged;
-        setState(merged);
-        saveState(merged);
-        setSyncStatus("synced");
-        setLastSyncedAt(new Date().toISOString());
+        if (pending && base) {
+          // Local edits never reached the server. Merge them into the newer
+          // server copy instead of replacing the local copy.
+          const merged = mergeStates(base.state, stateRef.current, remote.state);
+          if (merged.conflicts.length === 0) {
+            const pushed = await pushRemoteState(currentId, merged.state);
+            if (cancelled) return;
+            if (pushed.status === "ok") {
+              applyServerCopy(pushed.state, currentId);
+            } else {
+              markSyncPending(currentId);
+              setSyncStatus(pushed.status === "conflict" ? "conflict" : "offline");
+            }
+          } else {
+            markSyncPending(currentId);
+            setSyncStatus("conflict");
+          }
+        } else if (pending) {
+          // No base to merge against, so keep the local copy and ask the user.
+          markSyncPending(currentId);
+          setSyncStatus("conflict");
+        } else {
+          applyServerCopy(remote.state, currentId);
+        }
       } else if (remote.status === "not_found") {
         const pushed = await pushRemoteState(currentId, stateRef.current);
-        if (!cancelled) {
-          setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
-          if (pushed.status === "ok") setLastSyncedAt(new Date().toISOString());
+        if (cancelled) return;
+        if (pushed.status === "ok") {
+          applyServerCopy(pushed.state, currentId);
+        } else {
+          markSyncPending(currentId);
+          setSyncStatus(pushed.status === "conflict" ? "conflict" : "offline");
         }
       } else {
         setSyncStatus("offline");
@@ -295,13 +408,15 @@ export function HootProvider({
       if (!cancelled && list) {
         setHouseholds(list);
       }
-    })();
+    };
+
+    void loadFromServer();
 
     return () => {
       cancelled = true;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
-  }, [isRemoteSyncEnabled]);
+  }, [applyServerCopy, isRemoteSyncEnabled]);
 
   useEffect(() => {
     saveState(state);
@@ -344,10 +459,11 @@ export function HootProvider({
     stateRef.current = last.previousState;
     setState(last.previousState);
     saveState(last.previousState);
+    scheduleRemotePush(last.previousState);
     setUndoRevision((prev) => prev + 1);
     setToast(null);
     return true;
-  }, []);
+  }, [scheduleRemotePush]);
 
   const openAddDialog = useCallback((prefill: AddDialogPrefill | null = null) => {
     setAddDialogPrefill(prefill);
@@ -1035,17 +1151,16 @@ export function HootProvider({
       setSelectedItemId(null);
 
       if (!isRemoteSyncEnabled) return;
+
+      // The local state belongs to the previous household, so it is not
+      // pending work for the target.
+      syncBaseRef.current = null;
+      clearSyncPending(trimmed);
       setSyncStatus("syncing");
+
       const remote = await fetchRemoteState(trimmed, stateRef.current.household);
       if (remote.status === "ok") {
-        const merged: HootState = {
-          ...remote.state,
-          inCartSession: stateRef.current.inCartSession,
-        };
-        stateRef.current = merged;
-        setState(merged);
-        saveState(merged);
-        setSyncStatus("synced");
+        applyServerCopy(remote.state, trimmed);
         setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
       } else if (remote.status === "not_found") {
         const fresh = resetState(refDate);
@@ -1053,7 +1168,11 @@ export function HootProvider({
         setState(fresh);
         saveState(fresh);
         const pushed = await pushRemoteState(trimmed, fresh);
-        setSyncStatus(pushed.status === "ok" ? "synced" : "offline");
+        if (pushed.status === "ok") {
+          applyServerCopy(pushed.state, trimmed);
+        } else {
+          setSyncStatus(pushed.status === "conflict" ? "conflict" : "offline");
+        }
         setToast({ id: makeId("toast"), message: "Switched household", canUndo: false });
       } else {
         setSyncStatus("offline");
@@ -1061,7 +1180,7 @@ export function HootProvider({
       const list = await listRemoteHouseholds();
       if (list) setHouseholds(list);
     },
-    [isRemoteSyncEnabled, refDate]
+    [applyServerCopy, isRemoteSyncEnabled, refDate]
   );
 
   const createHousehold = useCallback(
@@ -1094,18 +1213,47 @@ export function HootProvider({
       clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
     }
-    setSyncStatus("syncing");
-    const result = await pushRemoteState(
-      activeHouseholdIdRef.current,
-      stateRef.current
-    );
-    setSyncStatus(result.status === "ok" ? "synced" : "offline");
-    if (result.status === "ok") {
-      setLastSyncedAt(new Date().toISOString());
-      const list = await listRemoteHouseholds();
-      if (list) setHouseholds(list);
-    }
-  }, [isRemoteSyncEnabled]);
+    await pushStateWithGuard(stateRef.current);
+  }, [isRemoteSyncEnabled, pushStateWithGuard]);
+
+  const resolveSyncConflict = useCallback(
+    async (choice: "local" | "server") => {
+      if (!isRemoteSyncEnabled) return;
+      const householdId = activeHouseholdIdRef.current;
+      const remote = await fetchRemoteState(
+        householdId,
+        stateRef.current.household
+      );
+
+      if (remote.status !== "ok") {
+        setSyncStatus("offline");
+        return;
+      }
+
+      if (choice === "server") {
+        applyServerCopy(remote.state, householdId);
+        return;
+      }
+
+      // Keep this device: write on top of the current server revision.
+      const forced = { ...stateRef.current, revision: remote.state.revision };
+      const pushed = await pushRemoteState(householdId, forced);
+      if (pushed.status === "ok") {
+        const next = { ...stateRef.current, revision: pushed.state.revision };
+        stateRef.current = next;
+        setState(next);
+        saveState(next);
+        saveSyncBase(householdId, pushed.state);
+        syncBaseRef.current = loadSyncBase(householdId);
+        clearSyncPending(householdId);
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } else {
+        setSyncStatus(pushed.status === "conflict" ? "conflict" : "offline");
+      }
+    },
+    [applyServerCopy, isRemoteSyncEnabled]
+  );
 
   const value = useMemo<HootStoreValue>(
     () => ({
@@ -1156,6 +1304,7 @@ export function HootProvider({
       syncStatus,
       lastSyncedAt,
       syncNow,
+      resolveSyncConflict,
       activeHouseholdId,
       households,
       switchHousehold,
@@ -1202,6 +1351,7 @@ export function HootProvider({
       syncStatus,
       lastSyncedAt,
       syncNow,
+      resolveSyncConflict,
       activeHouseholdId,
       households,
       switchHousehold,

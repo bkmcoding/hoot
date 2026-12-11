@@ -32,13 +32,24 @@ public class StateController : ControllerBase
     public async Task<ActionResult<HootStateDto>> GetState()
     {
         var householdId = GetHouseholdId();
+        var dto = await BuildStateAsync(householdId);
+        if (dto == null)
+        {
+            return NotFound(new { error = "Household not initialized." });
+        }
+
+        return Ok(dto);
+    }
+
+    private async Task<HootStateDto?> BuildStateAsync(Guid householdId)
+    {
         var household = await _db.Households
             .Include(h => h.Members)
             .FirstOrDefaultAsync(h => h.Id == householdId);
 
         if (household == null)
         {
-            return NotFound(new { error = "Household not initialized." });
+            return null;
         }
 
         var items = await _db.Items
@@ -92,10 +103,11 @@ public class StateController : ControllerBase
                 p.Store,
                 p.SelectedItemIds ?? new(),
                 p.CreatedAt.ToString("O")
-            )).ToList()
+            )).ToList(),
+            Revision: household.Revision
         );
 
-        return Ok(dto);
+        return dto;
     }
 
     [HttpPut]
@@ -107,6 +119,20 @@ public class StateController : ControllerBase
         // 1. Upsert Household
         var household = await _db.Households
             .FirstOrDefaultAsync(h => h.Id == householdId);
+        var currentRevision = household?.Revision ?? 0;
+
+        // Reject a write that started from an older copy. The caller gets the
+        // current state back so it can merge instead of overwriting it.
+        if (request.Revision != currentRevision)
+        {
+            var current = await BuildStateAsync(householdId);
+            if (current == null)
+            {
+                return Conflict(new { error = "Household state changed. Reload and try again." });
+            }
+
+            return Conflict(current);
+        }
 
         if (household == null)
         {
@@ -134,6 +160,7 @@ public class StateController : ControllerBase
             ? "balanced"
             : request.Household.ConfidenceStrictness;
         household.AisleOrder = request.Household.AisleOrder ?? new();
+        household.Revision = currentRevision + 1;
         household.UpdatedAt = now;
 
         // 2. Sync Members (soft-delete omitted members)
@@ -388,7 +415,22 @@ public class StateController : ControllerBase
             }
         }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Two writes raced on the same revision. Return the winning copy.
+            _db.ChangeTracker.Clear();
+            var current = await BuildStateAsync(householdId);
+            if (current == null)
+            {
+                return Conflict(new { error = "Household state changed. Reload and try again." });
+            }
+
+            return Conflict(current);
+        }
 
         return await GetState();
     }
