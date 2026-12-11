@@ -249,6 +249,24 @@ export function HootProvider({
   const isRemoteSyncEnabled =
     initialState === undefined && !isLocalOnlyMode();
 
+  // The conflict status only shows in Settings, so announce a newly started
+  // conflict wherever the user is. A later sync attempt can announce again.
+  const previousSyncStatusRef = useRef<SyncStatus>("idle");
+  useEffect(() => {
+    if (
+      syncStatus === "conflict" &&
+      previousSyncStatusRef.current !== "conflict"
+    ) {
+      setToast({
+        id: makeId("toast"),
+        message:
+          "Sync conflict. Open Settings and choose a copy to keep.",
+        canUndo: false,
+      });
+    }
+    previousSyncStatusRef.current = syncStatus;
+  }, [syncStatus]);
+
   const applyServerCopy = useCallback(
     (remote: HootState, householdId: string) => {
       const next: HootState = {
