@@ -1,0 +1,114 @@
+{
+  "generatedAt": "2026-12-10T21:14:10.356Z",
+  "captions": [
+    {
+      "t": 0.15,
+      "tag": "Intro",
+      "title": "Opener",
+      "sub": ""
+    },
+    {
+      "t": 7.15,
+      "tag": "ERD",
+      "title": "Seven tables.",
+      "sub": ""
+    },
+    {
+      "t": 13.38,
+      "tag": "Today",
+      "title": "Today shows what is due.",
+      "sub": ""
+    },
+    {
+      "t": 19.82,
+      "tag": "Shop",
+      "title": "Shop sorts the plan by aisle.",
+      "sub": ""
+    },
+    {
+      "t": 25.97,
+      "tag": "Planning",
+      "title": "Planning shows the next two weeks.",
+      "sub": ""
+    },
+    {
+      "t": 32.63,
+      "tag": "Catalog",
+      "title": "The catalog lists every item.",
+      "sub": ""
+    },
+    {
+      "t": 38.62,
+      "tag": "New item",
+      "title": "Add an item from a barcode.",
+      "sub": ""
+    },
+    {
+      "t": 45.51,
+      "tag": "New item",
+      "title": "Check the details and save.",
+      "sub": ""
+    },
+    {
+      "t": 52.78,
+      "tag": "New item",
+      "title": "The item is in PostgreSQL.",
+      "sub": ""
+    },
+    {
+      "t": 56.38,
+      "tag": "New item",
+      "title": "Log the first purchase.",
+      "sub": ""
+    },
+    {
+      "t": 69.28,
+      "tag": "Correction",
+      "title": "Fix the purchase.",
+      "sub": ""
+    },
+    {
+      "t": 84.24,
+      "tag": "Correction",
+      "title": "The forecast follows the data.",
+      "sub": ""
+    },
+    {
+      "t": 89.87,
+      "tag": "Inline edit",
+      "title": "Edit the price in the catalog.",
+      "sub": ""
+    },
+    {
+      "t": 96.69,
+      "tag": "Refresh",
+      "title": "Reload. The row is still there.",
+      "sub": ""
+    },
+    {
+      "t": 102.74,
+      "tag": "Cleanup",
+      "title": "Delete the test item.",
+      "sub": ""
+    },
+    {
+      "t": 106.76,
+      "tag": "Cleanup",
+      "title": "Removal takes the purchase with it.",
+      "sub": ""
+    },
+    {
+      "t": 111.42,
+      "tag": "Refresh",
+      "title": "Reload. 18 items, 52 purchases.",
+      "sub": ""
+    },
+    {
+      "t": 124.21,
+      "tag": "Database",
+      "title": "Before and after.",
+      "sub": ""
+    }
+  ],
+  "trimStart": 2.7800000000000002
+}

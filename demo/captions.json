@@ -1,0 +1,74 @@
+{
+  "lines": [
+    {
+      "match": "Seven tables.",
+      "lead": 0.3,
+      "text": "Seven tables hold the household."
+    },
+    {
+      "match": "Today shows what is due.",
+      "text": "Today shows what is due."
+    },
+    {
+      "match": "Shop sorts the plan by aisle.",
+      "text": "Shop sorts the plan by aisle."
+    },
+    {
+      "match": "Planning shows the next two weeks.",
+      "text": "Planning shows the next two weeks."
+    },
+    {
+      "match": "The catalog lists every item.",
+      "text": "The catalog lists every item."
+    },
+    {
+      "match": "Add an item from a barcode.",
+      "text": "Add an item from a barcode."
+    },
+    {
+      "match": "Check the details and save.",
+      "text": "Check the details and save."
+    },
+    {
+      "match": "The item is in PostgreSQL.",
+      "text": "The new item is in PostgreSQL."
+    },
+    {
+      "match": "Log the first purchase.",
+      "text": "Log the first purchase."
+    },
+    {
+      "match": "Fix the purchase.",
+      "text": "Fix the purchase. The same row changes."
+    },
+    {
+      "match": "The forecast follows the data.",
+      "text": "The forecast follows the data."
+    },
+    {
+      "match": "Edit the price in the catalog.",
+      "text": "Edit the price in the catalog."
+    },
+    {
+      "match": "Reload. The row is still there.",
+      "text": "Reload. The $5.49 row is still there."
+    },
+    {
+      "match": "Delete the test item.",
+      "text": "Delete the test item."
+    },
+    {
+      "match": "Removal takes the purchase with it.",
+      "text": "The purchase goes with it."
+    },
+    {
+      "match": "Reload. 18 items, 52 purchases.",
+      "text": "Reload. 18 items, 52 purchases."
+    },
+    {
+      "match": "Before and after.",
+      "lead": 0.4,
+      "text": "Before and after. The rows stay in the table."
+    }
+  ]
+}
